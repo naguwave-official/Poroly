@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="Poroly">
 <title>Poroly お試し版</title>
 <style>
 :root{color-scheme:dark}
@@ -78,6 +83,16 @@ function render() {
   }));
 }
 render();
+
+// 画面を消している間に通信が止まらないように、先に全部読み込んでおく
+$('now').textContent = '曲を読み込み中…';
+Promise.all(songs.map(s => fetch(s.url)
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+  .then(b => { s.url = URL.createObjectURL(b); return true; })
+  .catch(() => false)
+)).then(ok => {
+  if (audio.paused && cur < 0) $('now').textContent = ok.every(Boolean) ? '準備OK！曲をタップしてください' : '曲をタップしてください';
+});
 
 $('file').onchange = e => {
   if (!e.target.files.length) return;
