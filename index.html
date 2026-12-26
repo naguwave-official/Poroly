@@ -26,9 +26,9 @@ button[aria-pressed="true"]{background:#fff;color:#000}
 </head>
 <body>
 <h1>Poroly</h1>
-<p>曲はこのスマホの中だけで再生します。どこにも送られません。</p>
+<p>曲をタップして聴いてください。自分で選んだ曲は、このスマホの中だけで再生します。</p>
 <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav" multiple>
-<label class="pick" for="file">曲を選ぶ</label>
+<label class="pick" for="file">自分のスマホの曲を選ぶ</label>
 <ul id="list"></ul>
 <footer>
   <div id="now">曲を選んでください</div>
@@ -41,7 +41,11 @@ button[aria-pressed="true"]{background:#fff;color:#000}
 <script>
 const $ = id => document.getElementById(id);
 const audio = $('audio');
-let songs = [], cur = -1;
+// 最初から並ぶ曲。name は曲名に書きかえてOK
+let songs = [
+  { name: '1曲目', url: 'song1.mp3' },
+  { name: '2曲目', url: 'song2.mp3' }
+], cur = -1;
 
 function play(i) {
   if (!songs.length) return;
@@ -64,10 +68,7 @@ function next() {
 }
 const prev = () => play(cur - 1);
 
-$('file').onchange = e => {
-  if (!e.target.files.length) return;
-  songs.forEach(s => URL.revokeObjectURL(s.url));
-  songs = [...e.target.files].map(f => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
+function render() {
   $('list').replaceChildren(...songs.map((s, i) => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.textContent = s.name;
@@ -75,6 +76,14 @@ $('file').onchange = e => {
     li.append(b);
     return li;
   }));
+}
+render();
+
+$('file').onchange = e => {
+  if (!e.target.files.length) return;
+  songs.forEach(s => URL.revokeObjectURL(s.url));
+  songs = [...e.target.files].map(f => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
+  render();
   play(0);
 };
 audio.onended = next;
