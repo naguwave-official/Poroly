@@ -86,6 +86,20 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 #cards span img.full,#art img.full{width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:1}
 #art{overflow:hidden}
 .box p{margin:10px 0 0}
+#gate{position:fixed;inset:0;z-index:5;background:#111;overflow-y:auto;padding:calc(32px + env(safe-area-inset-top)) 20px 40px;max-width:480px;margin:0 auto}
+#gate[hidden]{display:none}
+button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
+.form label{display:block;margin:10px 0;color:#aaa}
+.form input,.form textarea{position:static;opacity:1;display:block;box-sizing:border-box;width:100%;height:auto;margin-top:4px;font:inherit;background:#111;color:#fff;border:1px solid #3a3a3a;border-radius:12px;padding:10px}
+.form label.check{display:flex;gap:10px;align-items:flex-start}
+.form label.check input{width:20px;height:20px;flex:none;margin:2px 0 0}
+.form button{margin:6px 6px 0 0}
+.form button.big{margin:12px 0 0}
+.code{font-size:28px;font-weight:700;color:#fff;letter-spacing:2px}
+.item{border-top:1px solid #333;padding:10px 0;overflow-wrap:anywhere}
+.item p{margin:0 0 6px}
+#report{align-self:center;border:0;background:none;color:#aaa;font-size:13px}
+#report[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -117,36 +131,39 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 </section>
 <section class="page" id="mypage" hidden>
   <h2>マイページ</h2>
+  <div id="account"></div>
   <div class="box"><b>Porolyについて</b>曲と、ぽろりと出会う。<br>順位のない、ボカロの居場所。</div>
   <div class="box"><b>お問い合わせ・削除依頼</b><a href="mailto:poroly.official@gmail.com">poroly.official@gmail.com</a></div>
   <details open><summary>ぽろりのお願い</summary>
     <p>好きな曲を、気軽にぽろりしてください。<br>比べたり、下げたりしないでください。<br>困ったときは、通報してください。</p>
     <p class="empty">ぽろりと通報の機能は準備中です。困ったことは上のメールへ連絡してください。</p>
   </details>
-  <details><summary>利用規約（案）</summary>
-    <p>NAGUWAVEが運営する、歌声合成曲の投稿・視聴サイトです。利用には登録が必要で、未成年の方は保護者の同意を得てください（登録は準備中です）。</p>
+  <details id="terms"><summary>利用規約（案）</summary><div>
+    <p>NAGUWAVEが運営する、歌声合成曲の投稿・視聴サイトです。利用には登録が必要で、未成年の方は保護者の同意を得てください。</p>
     <p>投稿できるのは承認されたアーティストのみで、自作のオリジナル曲かつ配信する権利があるものに限ります。</p>
     <p>ボカロ曲とは、VOCALOID、UTAU、CeVIO、Synthesizer Vなどの歌声合成ソフトを使った曲です。</p>
     <p>著作権は投稿者に残ります。投稿者はPorolyでの配信を無償で許可します。報酬はありません。本人の別途の許可なく、ゲームなどには使いません。</p>
     <p>禁止：無断転載、カバー曲、人の歌声入り、AIで作曲した曲、違法な内容、誹謗中傷、個人情報の公開、音源の無断保存や再配布、JASRACやNexToneなどに管理を預けている曲。</p>
     <p>怖い・過激な曲には注意マークをつけてください。違反には内容を見て、非公開、削除、利用停止などを行います。</p>
     <p>投稿者はいつでも曲を削除でき、誰でも退会できます。サイトは停止や終了の場合があります。曲は各自で保管してください。規約を変えるときは事前にお知らせします。</p>
-  </details>
-  <details><summary>プライバシー（お試し版）</summary>
+  </div></details>
+  <details id="privacy"><summary>プライバシー</summary><div>
     <p>このお試し版は、名前やメールアドレスを集めていません。いいねと再生リストは、あなたのスマホの中だけに保存します。</p>
     <p>ページの配信にはGitHub Pagesを使っています。</p>
-  </details>
-  <div class="box">ログインと曲の投稿は準備中です。</div>
+  </div></details>
+  <div class="box" id="soon">ログインと曲の投稿は準備中です。</div>
   <div class="box">運営：NAGUWAVE</div>
 </section>
 <section class="page" id="news" hidden>
   <h2>お知らせ</h2>
+  <div id="newsextra"></div>
   <div class="box"><b>Porolyのお試し版ができました</b>曲の再生、いいね、再生リストが使えます。</div>
 </section>
 <section class="page" id="artist" hidden>
   <h2 id="artistname"></h2>
   <div id="artistsongs"></div>
 </section>
+<div id="gate" hidden></div>
 <footer><button id="now" type="button">曲を選んでください</button>
 <nav>
   <button type="button" data-page="home" aria-current="page">ホーム</button>
@@ -179,12 +196,14 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
     <button id="share" type="button">この曲を送る</button>
   </div>
   <div id="lyrics" hidden></div>
+  <button id="report" type="button" hidden>この曲を通報する</button>
   <div id="sheet" hidden>
     <div id="choices"></div>
     <form id="newpl"><input type="text" id="plname" maxlength="30" placeholder="新しいリストの名前" aria-label="新しいリストの名前"><button type="submit">作る</button></form>
   </div>
   <audio id="audio"></audio>
 </div>
+<script src="config.js"></script>
 <script src="songs.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -223,7 +242,7 @@ function showArtist(name) {
   $('artistname').textContent = name;
   $('artistname').insertAdjacentHTML('beforeend', MARK);
   $('artistsongs').replaceChildren();
-  songRows($('artistsongs'), songs.filter(s => s.artist === name).map(s => s.name), '曲がありません');
+  songRows($('artistsongs'), songs.filter(s => s.artist === name).map(key), '曲がありません');
   $('player').hidden = true;
   show('artist');
 }
@@ -237,9 +256,11 @@ function detail(s) {
 // いいねと再生リストはこのスマホの中に保存（曲名で覚える）
 let saved = { likes: [], lists: [] };
 try { saved = Object.assign(saved, JSON.parse(localStorage.getItem('poroly') || '{}')); } catch (e) {}
-const save = () => { try { localStorage.setItem('poroly', JSON.stringify(saved)); } catch (e) {} };
+let save = () => { try { localStorage.setItem('poroly', JSON.stringify(saved)); } catch (e) {} };
 const flip = (arr, v) => { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); };
 let queue = null; // 再生リストから流すときの曲順
+
+const key = s => s.id || s.name; // 曲の見分け方
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -249,7 +270,7 @@ function el(tag, text, cls) {
   return e;
 }
 function songRows(box, names, empty) {
-  const found = names.map(n => songs.find(s => s.name === n)).filter(Boolean);
+  const found = names.map(n => songs.find(s => key(s) === n)).filter(Boolean);
   if (!found.length) { box.append(el('p', empty, 'empty')); return; }
   found.forEach(s => {
     const b = el('button', s.name, 'row');
@@ -259,15 +280,15 @@ function songRows(box, names, empty) {
 }
 function renderSaved() {
   const s = songs[cur];
-  const liked = !!s && saved.likes.includes(s.name);
+  const liked = !!s && saved.likes.includes(key(s));
   $('like').setAttribute('aria-pressed', liked);
   $('like').textContent = liked ? '♥ いいね' : '♡ いいね';
   $('choices').replaceChildren(...saved.lists.map(l => {
-    const on = !!s && l.songs.includes(s.name);
+    const on = !!s && l.songs.includes(key(s));
     const b = el('button', (on ? '✓ ' : '') + l.name, 'row');
     b.setAttribute('aria-pressed', on);
     b.style.color = on ? '#111' : '#fff';
-    b.onclick = () => { if (s) { flip(l.songs, s.name); save(); renderSaved(); } };
+    b.onclick = () => { if (s) { flip(l.songs, key(s)); save(); renderSaved(); } };
     return b;
   }));
   const open = [...$('playlists').querySelectorAll('details[open]')].map(d => d.dataset.name);
@@ -293,7 +314,8 @@ function play(i) {
   audio.src = s.url;
   audio.play().catch(() => { $('now').textContent = '再生ボタンを押してください'; });
   $('now').textContent = s.name;
-  $('title').textContent = s.name;
+  $('title').textContent = (s.warning ? '⚠ ' : '') + s.name;
+  $('report').hidden = !s.id;
   detail(s);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: s.artist || 'Poroly',
@@ -338,7 +360,7 @@ function render() {
 }
 render();
 renderSaved();
-$('like').onclick = () => { if (songs[cur]) { flip(saved.likes, songs[cur].name); save(); renderSaved(); } };
+$('like').onclick = () => { if (songs[cur]) { flip(saved.likes, key(songs[cur])); save(); renderSaved(); } };
 $('addpl').onclick = () => { $('sheet').hidden = !$('sheet').hidden; $('addpl').setAttribute('aria-expanded', !$('sheet').hidden); };
 $('newpl').onsubmit = e => {
   e.preventDefault();
@@ -346,12 +368,12 @@ $('newpl').onsubmit = e => {
   if (!name || !s) return;
   let l = saved.lists.find(l => l.name === name);
   if (!l) saved.lists.push(l = { name, songs: [] });
-  if (!l.songs.includes(s.name)) l.songs.push(s.name);
+  if (!l.songs.includes(key(s))) l.songs.push(key(s));
   $('plname').value = '';
   save(); renderSaved();
 };
 
-const shared = songs.findIndex(s => '#song=' + encodeURIComponent(s.name) === location.hash);
+const shared = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === location.hash);
 if (shared >= 0) { play(shared); $('player').hidden = false; }
 
 // 画面を消している間に通信が止まらないように、先に全部読み込んでおく
@@ -377,8 +399,8 @@ $('showly').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; $('showl
 $('share').onclick = async () => {
   const s = songs[cur];
   if (!s) return;
-  if (!s.file) { alert('自分のスマホから選んだ曲は送れません'); return; }
-  const url = location.href.split('#')[0] + '#song=' + encodeURIComponent(s.name);
+  if (!s.file && !s.id) { alert('自分のスマホから選んだ曲は送れません'); return; }
+  const url = location.href.split('#')[0] + '#song=' + encodeURIComponent(key(s));
   try {
     if (navigator.share) await navigator.share({ title: 'Poroly', text: 'この曲に出会えてよかった｜' + s.name, url });
     else { await navigator.clipboard.writeText(url); alert('リンクをコピーしました'); }
@@ -427,5 +449,7 @@ if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('previoustrack', prev);
 }
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="cloud.js"></script>
 </body>
 </html>

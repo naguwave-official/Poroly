@@ -1,0 +1,278 @@
+// ログイン・アーティスト申請・投稿・通報（Supabase）
+(() => {
+  if (typeof POROLY === 'undefined' || !POROLY.url || !POROLY.key) return;
+
+  const gate = $('gate'), account = $('account');
+  gate.hidden = false;
+  const say = (...nodes) => { gate.replaceChildren(el('h1', 'Poroly'), ...nodes); gate.hidden = false; };
+  if (!window.supabase) { say(el('p', '読み込みに失敗しました。通信を確認して開き直してください。')); return; }
+
+  const db = window.supabase.createClient(POROLY.url, POROLY.key, { auth: { flowType: 'pkce' } });
+  const builtIn = songs.slice();
+  const terms = $('terms'), privacy = $('privacy');
+  privacy.querySelector('div').replaceChildren(
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
+    el('p', '退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
+  $('soon').remove();
+  const note = document.querySelector('#mypage .empty');
+  if (note) note.textContent = '曲の通報は再生画面からできます。ぽろりは準備中です。';
+
+  let user = null, profile = null, artist = null, admin = false, mine = [], syncTimer;
+
+  // 失敗は必ず画面に出す
+  const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
+  const run = fn => async e => {
+    if (e) e.preventDefault();
+    const b = (e && e.submitter) || (e && e.currentTarget);
+    if (b) b.disabled = true;
+    try { await fn(e); } catch (err) { alert('うまくいきませんでした：' + err.message); }
+    if (b) b.disabled = false;
+  };
+  const button = (text, fn, cls) => { const b = el('button', text, cls); b.onclick = run(fn); return b; };
+  const input = (label, attrs) => {
+    const wrap = el('label', label), i = document.createElement(attrs.rows ? 'textarea' : 'input');
+    Object.assign(i, attrs);
+    wrap.append(i);
+    return [wrap, i];
+  };
+  const box = (title, ...nodes) => { const d = el('div', '', 'box form'); d.append(el('b', title), ...nodes); return d; };
+  const check = text => {
+    const wrap = el('label', '', 'check'), i = el('input');
+    i.type = 'checkbox';
+    wrap.append(i, document.createTextNode(text));
+    return [wrap, i];
+  };
+
+  // ---- ログインと同意 ----
+  function loginScreen() {
+    say(el('p', '曲と、ぽろりと出会う。'), el('p', '聴くには登録（ログイン）が必要です。'),
+      button('Googleでログイン', async () => {
+        if (location.hash.startsWith('#song=')) sessionStorage.setItem('poroly-song', location.hash);
+        const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+      }, 'big'),
+      el('p', 'LINEやXの中で開くとログインできないことがあります。そのときはChromeやSafariで開いてください。', 'empty'),
+      terms.cloneNode(true), privacy.cloneNode(true));
+  }
+  function welcomeScreen() {
+    const [nameBox, name] = input('ニックネーム（30文字まで）', { maxLength: 30, required: true });
+    const [agreeBox, agree] = check('利用規約とプライバシーに同意します（未成年の方は保護者の同意を得ています）');
+    agree.required = true;
+    const form = el('form', '', 'form'), ok = el('button', 'はじめる', 'big');
+    ok.type = 'submit';
+    form.append(nameBox, agreeBox, ok);
+    form.onsubmit = run(async () => {
+      if (!name.value.trim() || !agree.checked) return;
+      await must(db.from('profiles').insert({ id: user.id, name: name.value.trim() }));
+      await enter();
+    });
+    say(form, terms.cloneNode(true), privacy.cloneNode(true), button('ログアウト', logout));
+  }
+  async function logout() {
+    await db.auth.signOut();
+    localStorage.removeItem('poroly');
+    location.reload();
+  }
+
+  // ---- いいねと再生リストを機種をまたいで保存 ----
+  async function sync() {
+    const row = await must(db.from('userdata').select('data').maybeSingle());
+    if (row && row.data.likes) { saved = { likes: row.data.likes, lists: row.data.lists || [] }; save(); }
+    const local = save;
+    save = () => {
+      local();
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async () => {
+        const { error } = await db.from('userdata').upsert({ user_id: user.id, data: saved });
+        if (error) console.warn(error.message);
+      }, 800);
+    };
+    save();
+  }
+
+  // ---- 曲 ----
+  async function loadSongs() {
+    const rows = await must(db.from('songs').select('*').order('created_at', { ascending: false }));
+    const urls = rows.length ? await must(db.storage.from('songs').createSignedUrls(rows.map(r => r.path), 60 * 60 * 24)) : [];
+    const playing = songs[cur] ? key(songs[cur]) : null;
+    mine = rows.filter(r => r.user_id === user.id);
+    const cloud = rows.map((r, i) => ({
+      id: r.id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
+      warning: r.warning, hidden: r.hidden, path: r.path, url: urls[i] && urls[i].signedUrl
+    })).filter(s => s.url && !s.hidden);
+    songs = [...cloud, ...builtIn];
+    cur = songs.findIndex(s => key(s) === playing);
+    queue = null;
+    render();
+    renderSaved();
+  }
+
+  // 次の曲だけ先に読み込む（画面オフでも止まりにくくする）
+  $('audio').addEventListener('play', async () => {
+    const order = queue || songs, at = order.indexOf(songs[cur]), s = order[(at + 1) % order.length];
+    if (!s || !s.id || s.url.startsWith('blob:')) return;
+    try {
+      const r = await fetch(s.url);
+      if (r.ok) s.url = URL.createObjectURL(await r.blob());
+    } catch (e) {}
+  });
+
+  $('report').onclick = run(async () => {
+    const s = songs[cur];
+    const reason = prompt('どこが問題ですか？（500文字まで）');
+    if (!reason || !reason.trim()) return;
+    const { error } = await db.from('reports').insert({ song_id: s.id, reason: reason.trim().slice(0, 500) });
+    if (error && error.code !== '23505') throw error;
+    alert(error ? 'この曲はもう通報しています。' : '通報しました。管理人が確認します。');
+  });
+
+  // ---- マイページ ----
+  function artistBox() {
+    if (!artist) {
+      const [n, name] = input('活動名', { maxLength: 30, required: true });
+      const [x, id] = input('XのID（@なし）', { maxLength: 15, required: true, pattern: '[A-Za-z0-9_]+' });
+      const form = el('form'), ok = el('button', '申請する', 'big');
+      ok.type = 'submit';
+      form.append(n, x, ok);
+      form.onsubmit = run(async () => {
+        await must(db.from('artists').insert({ user_id: user.id, artist_name: name.value.trim(), x_id: id.value.trim().replace(/^@/, '') }));
+        await refresh();
+      });
+      return box('曲を投稿したい', form);
+    }
+    const cancel = button('申請を取り消す', async () => { await must(db.from('artists').delete().eq('user_id', user.id)); await refresh(); });
+    if (artist.status === 'pending') return box('申請中', el('p', '@' + artist.x_id + ' のXで、この合言葉をポストするかプロフィールに書いてください。管理人が確認したら投稿できます。'), el('p', artist.code, 'code'), cancel);
+    if (artist.status === 'rejected') return box('申請は承認されませんでした', cancel);
+    if (artist.status === 'suspended') return box('投稿は停止されています', el('p', 'お問い合わせはメールでお願いします。'));
+    return uploadBox();
+  }
+
+  function uploadBox() {
+    const [f, file] = input('曲ファイル（MP3かM4A、15MBまで）', { type: 'file', accept: '.mp3,.m4a', required: true });
+    const [t, title] = input('曲名', { maxLength: 60, required: true });
+    const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
+    const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
+    const [l, lyrics] = input('歌詞（なくてもOK）', { rows: 6, maxLength: 5000 });
+    const [w, warning] = check('怖い・過激な表現がある');
+    const [r, rights] = check('自分で作った曲で、配信する権利があります');
+    rights.required = true;
+    const form = el('form'), ok = el('button', '公開する', 'big');
+    ok.type = 'submit';
+    form.append(f, t, v, g, l, w, r, ok);
+    form.onsubmit = run(async () => {
+      const picked = file.files[0];
+      const ext = picked && picked.name.split('.').pop().toLowerCase();
+      if (!['mp3', 'm4a'].includes(ext)) throw new Error('MP3かM4Aを選んでください');
+      if (picked.size > 15 * 1024 * 1024) throw new Error('15MBまでです');
+      if (!rights.checked || !title.value.trim() || !voice.value.trim()) throw new Error('曲名、歌声、権利の確認が必要です');
+      ok.textContent = 'アップロード中…';
+      const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
+      try {
+        await must(db.storage.from('songs').upload(path, picked, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
+        const { error } = await db.from('songs').insert({
+          title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
+          lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)
+        });
+        if (error) { await db.storage.from('songs').remove([path]); throw error; }
+        alert('公開しました🎉');
+        await refresh();
+      } finally { ok.textContent = '公開する'; }
+    });
+    const list = mine.map(s => {
+      const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
+      d.append(el('summary', s.title + (s.hidden ? '（非公開中）' : '')), lb,
+        button('歌詞を保存', async () => { await must(db.from('songs').update({ lyrics: text.value }).eq('id', s.id)); alert('保存しました'); await refresh(); }),
+        button('この曲を削除', async () => {
+          if (!confirm('「' + s.title + '」を削除しますか？')) return;
+          await must(db.storage.from('songs').remove([s.path]));
+          await must(db.from('songs').delete().eq('id', s.id));
+          await refresh();
+        }, 'del'));
+      return d;
+    });
+    const wrap = el('div');
+    wrap.append(box('曲を投稿する', form), box('自分の曲', ...(list.length ? list : [el('p', 'まだありません')])));
+    return wrap;
+  }
+
+  async function adminBox() {
+    const artists = await must(db.from('artists').select('*').order('created_at'));
+    const reports = await must(db.from('reports').select('*, songs(title, artist, hidden)').eq('done', false).order('created_at'));
+    const hidden = await must(db.from('songs').select('id, title, artist').eq('hidden', true));
+    const setStatus = (a, status) => async () => {
+      if (!confirm(a.artist_name + ' を変更しますか？')) return;
+      await must(db.from('artists').update({ status }).eq('user_id', a.user_id));
+      if (status === 'suspended') await must(db.from('songs').update({ hidden: true }).eq('user_id', a.user_id));
+      await refresh();
+    };
+    const setHidden = (id, value) => async () => { await must(db.from('songs').update({ hidden: value }).eq('id', id)); await refresh(); };
+    const person = a => {
+      const d = el('div', '', 'item'), link = el('a', '@' + a.x_id);
+      link.href = 'https://x.com/' + a.x_id; link.target = '_blank'; link.rel = 'noopener';
+      d.append(el('p', a.artist_name), link);
+      if (a.status === 'pending') d.append(el('p', '合言葉：' + a.code), button('承認', setStatus(a, 'approved')), button('却下', setStatus(a, 'rejected')));
+      if (a.status === 'approved') d.append(button('投稿を停止', setStatus(a, 'suspended')));
+      if (a.status === 'suspended') d.append(button('停止を解除', setStatus(a, 'approved')));
+      return d;
+    };
+    const waiting = artists.filter(a => a.status === 'pending');
+    const reported = reports.map(r => {
+      const d = el('div', '', 'item');
+      d.append(el('p', r.songs ? r.songs.title + ' ／ ' + r.songs.artist : '削除された曲'), el('p', r.reason),
+        button(r.songs && r.songs.hidden ? '公開に戻す' : '非公開にする', setHidden(r.song_id, !(r.songs && r.songs.hidden))),
+        button('対応済みにする', async () => { await must(db.from('reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
+      return d;
+    });
+    $('bell').textContent = waiting.length + reports.length ? 'お知らせ●' : 'お知らせ';
+    const wrap = el('div');
+    wrap.append(
+      box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
+      box('【管理】通報 ' + reports.length + '件', ...reported),
+      box('【管理】非公開の曲', ...hidden.map(s => { const d = el('div', '', 'item'); d.append(el('p', s.title + ' ／ ' + s.artist), button('公開に戻す', setHidden(s.id, false))); return d; })),
+      box('【管理】アーティスト', ...artists.filter(a => a.status !== 'pending').map(person)));
+    return wrap;
+  }
+
+  async function renderAccount() {
+    const nodes = [box(profile.name + ' さん', button('ログアウト', logout))];
+    if (admin) nodes.push(await adminBox());
+    nodes.push(artistBox());
+    nodes.push(button('退会する', async () => {
+      if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
+      if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
+      clearTimeout(syncTimer);
+      await must(db.rpc('delete_me'));
+      await logout();
+    }, 'del'));
+    account.replaceChildren(...nodes);
+  }
+
+  async function refresh() {
+    artist = await must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle());
+    await loadSongs();
+    await renderAccount();
+  }
+
+  async function enter() {
+    profile = await must(db.from('profiles').select('*').eq('id', user.id).maybeSingle());
+    if (!profile) { welcomeScreen(); return; }
+    admin = await must(db.rpc('is_admin'));
+    await sync();
+    await refresh();
+    gate.hidden = true;
+    if (artist && artist.status === 'approved') $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', 'マイページから曲を投稿できます。')));
+    const want = sessionStorage.getItem('poroly-song') || location.hash;
+    sessionStorage.removeItem('poroly-song');
+    const i = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === want);
+    if (i >= 0) { play(i); $('player').hidden = false; }
+  }
+
+  say(el('p', '読み込み中…'));
+  db.auth.getSession().then(async ({ data }) => {
+    if (!data.session) return loginScreen();
+    user = data.session.user;
+    try { await enter(); }
+    catch (e) { say(el('p', '読み込みに失敗しました：' + e.message), button('開き直す', () => location.reload()), button('ログアウト', logout)); }
+  });
+})();
