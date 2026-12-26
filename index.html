@@ -43,8 +43,8 @@ const $ = id => document.getElementById(id);
 const audio = $('audio');
 // 最初から並ぶ曲。name は曲名に書きかえてOK
 let songs = [
-  { name: '1曲目', url: 'song1.mp3' },
-  { name: '2曲目', url: 'song2.mp3' }
+  { name: 'Rerun Girl', url: encodeURIComponent('ヒビノナ「Rerun Girl」feat.Hatsune Miku.wav') },
+  { name: 'doでしょう？', url: encodeURIComponent('ヒビノナ「doでしょう？」feat.Hatsune Miku.wav') }
 ], cur = -1;
 
 function play(i) {
