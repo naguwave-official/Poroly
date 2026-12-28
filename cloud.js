@@ -774,7 +774,10 @@
     const reports = await must(db.from('reports').select('*, songs(title, artist, hidden)').eq('done', false).order('created_at'));
     const hidden = await must(db.from('songs').select('id, title, artist').eq('hidden', true));
     const setStatus = (a, status) => async () => {
-      if (!confirm(a.artist_name + ' を変更しますか？')) return;
+      const ask = status === 'suspended' ? ' の投稿を停止しますか？\nこの人の曲はすべて非公開になります。'
+        : status === 'rejected' ? ' の申請を却下しますか？'
+        : a.status === 'suspended' ? ' の停止を解除しますか？\n曲は「非公開の曲」から公開に戻してください。' : ' を承認しますか？';
+      if (!confirm(a.artist_name + ask)) return;
       await must(db.from('artists').update({ status }).eq('user_id', a.user_id));
       if (status === 'suspended') await must(db.from('songs').update({ hidden: true }).eq('user_id', a.user_id));
       await refresh();
@@ -785,8 +788,13 @@
       link.href = 'https://x.com/' + a.x_id; link.target = '_blank'; link.rel = 'noopener';
       d.append(el('p', a.artist_name), link);
       if (a.status === 'pending') d.append(el('p', '合言葉：' + a.code), button('承認', setStatus(a, 'approved')), button('却下', setStatus(a, 'rejected')));
-      if (a.status === 'approved') d.append(button('投稿を停止', setStatus(a, 'suspended')));
-      if (a.status === 'suspended') d.append(button('停止を解除', setStatus(a, 'approved')));
+      // 押し間違えないように、停止と解除は「操作」を開いた中にしまう
+      if (a.status === 'approved' || a.status === 'suspended') {
+        const more = el('details');
+        more.append(el('summary', a.status === 'suspended' ? '操作（停止中）' : '操作'), a.status === 'approved'
+          ? button('投稿を停止', setStatus(a, 'suspended'), 'del') : button('停止を解除', setStatus(a, 'approved')));
+        d.append(more);
+      }
       return d;
     };
     const waiting = artists.filter(a => a.status === 'pending');
