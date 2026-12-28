@@ -306,6 +306,15 @@
     return box;
   }
 
+  // 押すと Google翻訳で、その人のスマホの言葉に訳して開く（押すまで何も送らない）
+  function translateButton(text) {
+    const lang = navigator.language || 'ja';
+    const zh = /^zh/i.test(lang), to = zh ? (/tw|hk|mo|hant/i.test(lang) ? 'zh-TW' : 'zh-CN') : lang.split('-')[0];
+    return button(to === 'ja' ? '翻訳' : zh ? '翻译' : 'Translate', () => {
+      window.open('https://translate.google.com/?sl=auto&op=translate&tl=' + encodeURIComponent(to) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
+    });
+  }
+
   function commentCard(c, s) {
     const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
     const page = (window.PAGES || []).find(x => x.user_id === c.user_id);
@@ -344,6 +353,7 @@
       await dropComment(c.id);
       await after();
     }));
+    if (!mineToo && c.body) tools.prepend(translateButton(c.body));
     card.append(tools);
     return card;
   }
@@ -404,6 +414,7 @@
       card.remove();
       await reloadPoros();
     }));
+    if (!mineToo) tools.prepend(translateButton(p.body));
     card.append(tools);
     return card;
   }
