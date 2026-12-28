@@ -200,8 +200,50 @@
   });
 
   // ---- ぽろり（曲を1つそえた140文字まで。新しい順。数は出さない） ----
-  let likes = [];
+  let likes = [], poroReplies = [];
+  // ぽろりへの返信。読めなくても、ぽろりはそのまま出す
+  async function loadReplies() {
+    const { data } = await db.from('poro_replies').select('*').order('created_at', { ascending: false }).limit(500);
+    if (data) poroReplies = [...data].reverse();
+  }
+  function replyCard(r, p, s) {
+    const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
+    const page = (window.PAGES || []).find(x => x.user_id === r.user_id);
+    name.textContent = page ? page.name : r.name;
+    if (page && (page.official || page.artist)) {
+      name.insertAdjacentHTML('beforeend', page.official ? OFFICIAL : MARK);
+      name.onclick = () => showArtist(page.name, page);
+    }
+    who.append(whoIs(name, page), el('span', new Date(r.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
+    const mineToo = r.user_id === user.id, tools = el('div', '', 'tools');
+    if (!mineToo) tools.append(translateButton(r.body), button('通報', async () => {
+      const reason = prompt('どこが問題ですか？（500文字まで）');
+      if (!reason || !reason.trim()) return;
+      const { error } = await db.from('poro_reply_reports').insert({ reply_id: r.id, reason: reason.trim().slice(0, 500) });
+      if (error && error.code !== '23505') throw error;
+      alert(error ? 'この返信はもう通報しています。' : '通報しました。管理人が確認します。');
+    }));
+    if (mineToo || admin || p.user_id === user.id) tools.append(button('削除', async () => {
+      if (!confirm('この返信を削除しますか？')) return;
+      await must(db.from('poro_replies').delete().eq('id', r.id));
+      await reloadReplies(p, card.closest('[data-poro]'));
+    }));
+    card.append(who, el('p', r.body, 'body'), tools);
+    return card;
+  }
+  // その ぽろり の返信欄だけを作り直す
+  function drawReplies(p, list) {
+    const s = songs.find(x => x.id === p.song_id);
+    list.replaceChildren(...poroReplies.filter(r => r.poro_id === p.id).map(r => replyCard(r, p, s)));
+    list.hidden = !list.childNodes.length;
+  }
+  async function reloadReplies(p, card) {
+    await loadReplies();
+    document.querySelectorAll('[data-poro="' + p.id + '"] > .replies').forEach(list => drawReplies(p, list));
+  }
+
   async function loadPoros() {
+    await loadReplies();
     const rows = await must(db.from('pororis').select('*').order('created_at', { ascending: false }).limit(50));
     likes = await must(db.from('poro_likes').select('*'));
     const top = el('p', '曲の再生画面の「この曲を引用してぽろり」から書けます。', 'empty');
@@ -215,6 +257,7 @@
   // ライブラリ：自分がいいねしたぽろり（自分にだけ見える）
   async function loadLikedPoros() {
     likes = await must(db.from('poro_likes').select('*'));
+    await loadReplies();
     const ids = likes.filter(l => l.user_id === user.id).map(l => l.poro_id);
     const rows = ids.length ? await must(db.from('pororis').select('*').in('id', ids).order('created_at', { ascending: false })) : [];
     const list = rows.filter(p => songs.some(s => s.id === p.song_id));
@@ -231,7 +274,7 @@
     const own = s.user_id === user.id;
     // 応援は作者にだけ届く。数も順番もなし
     const [c, p, ch] = await Promise.all([newest('comments'), newest('pororis'),
-      own ? db.rpc('my_cheered_songs') : db.from('cheers').select('*').eq('song_id', s.id).eq('user_id', user.id)]);
+      own ? db.rpc('my_cheered_songs') : db.from('cheers').select('*').eq('song_id', s.id).eq('user_id', user.id), loadReplies()]);
     if (c.error || p.error || area.dataset.song !== s.id) return;
     const off = s.comments_off;
     const comments = off ? [] : c.data, top = comments.filter(x => !x.parent_id);
@@ -415,7 +458,13 @@
       await reloadPoros();
     }));
     if (!mineToo) tools.prepend(translateButton(p.body));
+    if (s) tools.prepend(button('返信', () => writer({ song: s, label: (page ? page.name : p.name) + 'さんへの返信', max: 140, ok: '返信する',
+      send: async body => { await must(db.from('poro_replies').insert({ poro_id: p.id, body })); await reloadReplies(p); } })));
     card.append(tools);
+    const answers = el('div', '', 'replies');
+    card.dataset.poro = p.id;
+    card.append(answers);
+    drawReplies(p, answers);
     return card;
   }
   // 書く画面（開いたときの曲に書く。途中で次の曲になっても変わらない）
@@ -835,6 +884,14 @@
         button('問題なし', async () => { await must(db.from('poro_reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
       return d;
     });
+    const replyReports = await must(db.from('poro_reply_reports').select('*, poro_replies(body, name)').eq('done', false).order('created_at'));
+    const replyReported = replyReports.map(r => {
+      const d = el('div', '', 'item');
+      d.append(el('p', r.poro_replies ? r.poro_replies.name + '：' + r.poro_replies.body : '削除された返信'), el('p', '理由：' + r.reason),
+        button('返信を削除', async () => { if (!confirm('削除しますか？')) return; await must(db.from('poro_replies').delete().eq('id', r.reply_id)); await refresh(); }, 'del'),
+        button('問題なし', async () => { await must(db.from('poro_reply_reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
+      return d;
+    });
     const commentReports = await must(db.from('comment_reports').select('*, comments(body, name, gif)').eq('done', false).order('created_at'));
     const commentReported = commentReports.map(r => {
       const d = el('div', '', 'item');
@@ -856,13 +913,15 @@
       await must(db.from('ng_words').delete().eq('word', x.word));
       await refresh();
     })));
-    $('bell').textContent = waiting.length + reports.length + poroReports.length + commentReports.length ? 'お知らせ●' : 'お知らせ';
-    $('bell').dataset.waiting = waiting.length + reports.length + poroReports.length + commentReports.length ? '1' : '';
+    const open = waiting.length + reports.length + poroReports.length + commentReports.length + replyReports.length;
+    $('bell').textContent = open ? 'お知らせ●' : 'お知らせ';
+    $('bell').dataset.waiting = open ? '1' : '';
     const wrap = el('div');
     wrap.append(
       box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
       box('【管理】通報 ' + reports.length + '件', ...reported),
       box('【管理】ぽろりの通報 ' + poroReports.length + '件', ...poroReported),
+      box('【管理】返信の通報 ' + replyReports.length + '件', ...replyReported),
       box('【管理】コメントの通報 ' + commentReports.length + '件', ...commentReported),
       box('【管理】NGワード', ng),
       box('【管理】非公開の曲', ...hidden.map(s => { const d = el('div', '', 'item'); d.append(el('p', s.title + ' ／ ' + s.artist), button('公開に戻す', setHidden(s.id, false))); return d; })),
@@ -1125,15 +1184,23 @@
   async function feedbackNotice() {
     const own = songs.filter(s => s.id && s.user_id === user.id);
     const box1 = $('feedback');
-    if (!own.length) { box1.replaceChildren(); return; }
     const ids = own.map(s => s.id), seenKey = 'poroly-feedback-' + user.id;
     let seen = '';
     try { seen = localStorage.getItem(seenKey) || ''; } catch { }
     const got = [];
-    for (const [table, word] of [['comments', 'コメント'], ['pororis', 'ぽろり']]) {
+    for (const [table, word] of own.length ? [['comments', 'コメント'], ['pororis', 'ぽろり']] : []) {
       // うまく読めなくても、アプリはそのまま使えるようにする
       const { data } = await db.from(table).select(table === 'pororis' ? 'song_id, user_id, created_at, hidden_by_artist' : 'song_id, user_id, created_at').in('song_id', ids).order('created_at', { ascending: false }).limit(50);
       (data || []).filter(x => x.user_id !== user.id && !x.hidden_by_artist).forEach(x => got.push({ ...x, word }));
+    }
+    // 自分のぽろりへの返信
+    const posted = await db.from('pororis').select('id, song_id').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
+    if (posted.data && posted.data.length) {
+      const { data } = await db.from('poro_replies').select('poro_id, user_id, created_at').in('poro_id', posted.data.map(x => x.id)).order('created_at', { ascending: false }).limit(50);
+      (data || []).filter(x => x.user_id !== user.id).forEach(x => {
+        const p = posted.data.find(o => o.id === x.poro_id);
+        if (p && songs.some(s => s.id === p.song_id)) got.push({ ...x, song_id: p.song_id, word: '返信' });
+      });
     }
     got.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     const lines = new Map();
@@ -1142,9 +1209,10 @@
       if (!lines.has(k)) lines.set(k, x);
     });
     const fresh = x => !seen || Date.parse(x.created_at) > Date.parse(seen);
-    box1.replaceChildren(...(lines.size ? [box('あなたの曲に届いた感想', ...[...lines.values()].slice(0, 20).map(x => {
-      const s = own.find(o => o.id === x.song_id);
-      return button((fresh(x) ? '● ' : '') + '「' + s.name + '」に' + x.word + 'が届いています', () => {
+    box1.replaceChildren(...(lines.size ? [box('届いた感想と返信', ...[...lines.values()].slice(0, 20).map(x => {
+      const s = songs.find(o => o.id === x.song_id);
+      const text = x.word === '返信' ? '「' + s.name + '」のぽろりに返信が届いています' : '「' + s.name + '」に' + x.word + 'が届いています';
+      return button((fresh(x) ? '● ' : '') + text, () => {
         queue = null; play(songs.indexOf(s)); $('player').hidden = false;
       });
     }))] : []));
