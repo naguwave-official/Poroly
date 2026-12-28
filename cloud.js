@@ -432,6 +432,8 @@
     head.append(iconLabel);
     if (!canPage()) face.style.marginTop = '0';
 
+    const renamable = artist && artist.status === 'approved';
+    const [nm, artistName] = input('活動名（30文字まで）', { maxLength: 30, required: true, value: renamable ? artist.artist_name : '' });
     const [b, bio] = input('紹介文（500文字まで）', { rows: 5, maxLength: 500 });
     bio.value = page ? page.bio : '';
     const links = el('div'), rows = [];
@@ -464,7 +466,7 @@
     const top = el('div', '', 'topbar'), topSave = el('button', '保存');
     topSave.type = 'submit';
     top.append(back, el('h2', 'プロフィールを編集'), topSave);
-    form.append(top, head, b, ...(canPage() ? [links] : []), el('p', 'ここに書いたことは、ほかの人にも見えます。', 'empty'), ok);
+    form.append(top, head, ...(renamable ? [nm] : []), b, ...(canPage() ? [links] : []), el('p', 'ここに書いたことは、ほかの人にも見えます。', 'empty'), ok);
     form.onsubmit = run(async () => {
       const list = (canPage() ? rows : []).map(r => {
         const url = r.url.value.trim(), name = r.name.value.trim().replace(/\s+/g, ' '), extra = r.icon.value ? r.icon.value + '|' + name : name;
@@ -472,6 +474,11 @@
       }).filter(Boolean);
       if (list.some(u => !/^https?:\/\/\S+( .{1,60})?$/.test(u) || u.split(' ')[0].length > 300)) { alert('リンクは https:// で始まるURLを入れてください。'); return; }
       if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
+      const newName = artistName.value.trim();
+      if (renamable && newName !== artist.artist_name) {
+        if (!newName) { alert('活動名を入れてください。'); return; }
+        await must(db.rpc('rename_artist', { new_name: newName }));
+      }
       const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
       if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
       if (banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
