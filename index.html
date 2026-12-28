@@ -752,7 +752,7 @@ function prefetch() {
   s.loading = true;
   fetch(s.url)
     .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-    .then(b => { s.url = URL.createObjectURL(b); })
+    // 試し：先に読むだけにして、再生は元のURLから（裏で無音になる症状の切り分け）
     .catch(() => {})
     .finally(() => { s.loading = false; });
 }
