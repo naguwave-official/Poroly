@@ -761,8 +761,9 @@
           if (art) await db.storage.from('pages').remove([art]);
           throw error;
         }
-        alert('公開しました🎉');
+        const posted = title.value.trim();
         await refresh();
+        postedNotice(posted, songs.find(s => s.path === path));
       } finally { ok.textContent = '公開する'; }
     });
     // ≡ をつかんで動かして、プロフィールに並ぶ順番を変える
@@ -1163,6 +1164,19 @@
       await logout();
     }, 'del'));
     account.replaceChildren(...nodes);
+  }
+
+  // 曲を公開できたあとに出す画面。Xには本人がボタンを押して投稿する
+  function postedNotice(title, song) {
+    const back = el('div', '', 'guide'), card = el('div'), share = el('a', 'Xでお知らせする', 'big xshare');
+    const url = location.origin + location.pathname + (song ? '#song=' + encodeURIComponent(key(song)) : '');
+    share.href = 'https://x.com/intent/post?text=' + encodeURIComponent((window.TR || String)('Porolyに『' + title + '』を投稿しました') + '\n' + url + '\n#Poroly');
+    share.target = '_blank';
+    share.rel = 'noopener';
+    card.setAttribute('role', 'dialog');
+    card.append(el('h2', '公開しました🎉'), share, button('閉じる', () => back.remove()));
+    back.append(card);
+    document.body.append(back);
   }
 
   // 曲を止めずに、新しい曲とぽろりを読み直す
