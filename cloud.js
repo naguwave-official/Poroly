@@ -235,8 +235,10 @@
   }
 
   async function renderAccount() {
-    const nodes = [box(profile.name + ' さん', button('ログアウト', logout))];
-    if (admin) nodes[0].querySelector('b').insertAdjacentHTML('beforeend', OFFICIAL);
+    const nodes = [box(profile.name, button('ログアウト', logout))];
+    const title = nodes[0].querySelector('b');
+    title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
+    title.append(' さん');
     if (admin) nodes.push(await adminBox());
     nodes.push(artistBox());
     nodes.push(button('退会する', async () => {
