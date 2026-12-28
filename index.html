@@ -756,33 +756,13 @@ function prefetch() {
     .catch(() => {})
     .finally(() => { s.loading = false; });
 }
-// 曲を切り替えるときの「プッ」という音を防ぐ：一瞬で音を絞ってから切り替えて、次の曲はふわっと上げる
-let fading = 0, fadedAt = 0;
-function ramp(to, id, done) {
-  const from = audio.volume, start = performance.now();
-  const step = () => {
-    if (id !== fading) return;
-    const k = Math.min(1, (performance.now() - start) / 80);
-    audio.volume = from + (to - from) * k;
-    if (k < 1) setTimeout(step, 8); else if (done) done();
-  };
-  step();
-}
+// 音量は一切さわらない（画面を消して聴いているときに、無音のまま再生が進むのを避ける）
 function load(url) {
-  const id = ++fading;
-  fadedAt = performance.now();
-  const start = quiet => {
-    audio.src = url;
-    audio.volume = quiet ? 0 : 1;
-    audio.play().then(() => { if (quiet) ramp(1, id); }).catch(() => {
-      if (id !== fading) return;
-      audio.volume = 1;
-      $('now').textContent = '再生ボタンを押してください';
-    });
-  };
-  // 止まっているときや、画面を閉じて聴いているときは、待たずに切り替える
-  if (audio.paused || audio.ended || document.hidden) start(false);
-  else ramp(0, id, () => setTimeout(() => { if (id === fading) start(true); }, 30));
+  audio.src = url;
+  audio.play().catch(e => {
+    // 次の曲に切り替えたときの中断は、そのままでいい
+    if (e.name !== 'AbortError') $('now').textContent = '再生ボタンを押してください';
+  });
 }
 function play(i) {
   if (!songs.length) return;
@@ -920,8 +900,6 @@ const progress = () => {
   $('seek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
 };
 audio.ontimeupdate = audio.onloadedmetadata = progress;
-// 画面を消しているとタイマーが遅れて、音量が下がったまま（再生中なのに無音）になることがある。曲が進んでいたら戻す
-audio.addEventListener('timeupdate', () => { if (audio.volume < 1 && performance.now() - fadedAt > 500) audio.volume = 1; });
 $('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
 const icon = () => ['icon', 'miniicon'].forEach(id => $(id).setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'));
 $('minitoggle').onclick = () => $('toggle').click();
