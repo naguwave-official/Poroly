@@ -212,6 +212,14 @@
     });
     $('poros').replaceChildren(top, ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。', 'empty')]));
   }
+  // ライブラリ：自分がいいねしたぽろり（自分にだけ見える）
+  async function loadLikedPoros() {
+    likes = await must(db.from('poro_likes').select('*'));
+    const ids = likes.filter(l => l.user_id === user.id).map(l => l.poro_id);
+    const rows = ids.length ? await must(db.from('pororis').select('*').in('id', ids).order('created_at', { ascending: false })) : [];
+    const list = rows.filter(p => songs.some(s => s.id === p.song_id));
+    $('likedporos').replaceChildren(el('h2', 'いいねしたぽろり'), ...(list.length ? list.map(poroCard) : [el('p', 'ぽろりの♡を押すと、ここに入ります', 'empty')]));
+  }
   // 再生画面（曲のページ）に、その曲のコメントとぽろりを一緒に並べる（ピン留め、あとは新しい順）
   window.songPoros = async s => {
     const area = $('songporos');
@@ -440,6 +448,7 @@
     writer({ song: s, label: 'ひとこと（140文字まで）', max: 140, ok: 'ぽろりする', note: 'みんなに見えます。比べたり、下げたりしないでね。',
       send: async body => { await must(db.from('pororis').insert({ song_id: s.id, body })); await loadPoros(); } });
   }
+  document.querySelector('nav [data-page=library]').addEventListener('click', () => { loadLikedPoros().catch(e => console.warn(e.message)); });
   document.querySelector('nav [data-page=home]').addEventListener('click', () => { loadPoros().catch(e => console.warn(e.message)); });
   // アーティストが見えなくしたぽろりを、もとに戻せるようにする
   async function hiddenBox() {
