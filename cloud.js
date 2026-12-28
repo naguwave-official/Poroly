@@ -714,6 +714,13 @@
       };
       return h;
     };
+    // 応援の実績（50ごと）。正確な数は出さない
+    const badges = el('div', '', 'badges');
+    db.rpc('my_milestone').then(({ data, error }) => {
+      if (error) return;
+      for (let n = 50; n <= data; n += 50) badges.append(el('span', '📣 応援 ' + n));
+      if (!data) badges.append(el('p', '曲への応援が50届くと、最初の実績がもらえます。', 'empty'));
+    });
     const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
       const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
@@ -747,6 +754,7 @@
     });
     const wrap = el('div');
     wrap.append(box('曲を投稿する', form),
+      box('実績（あなただけに見えます）', badges),
       box('自分の曲', ...levelButton(), ...(list.length > 1 ? [el('p', '≡ をつかんで動かすと、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
       ...(mine.length ? [playlistBox()] : []));
     return wrap;
