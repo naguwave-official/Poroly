@@ -358,6 +358,7 @@ function avatar(info, official, fan) {
   const a = el('div', '', 'avatar');
   if (info && info.avatar) a.append(picture(info.avatar));
   else if (fan) a.textContent = info.name.slice(0, 1);
+  else if (official) { const i = el('img'); i.alt = ''; i.src = 'official.png'; a.append(i); }
   else a.insertAdjacentHTML('beforeend', official ? OFFICIAL : MARK);
   return a;
 }
