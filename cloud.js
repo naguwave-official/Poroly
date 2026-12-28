@@ -691,7 +691,12 @@
     if (artist.status === 'suspended') return box('投稿は停止されています', el('p', 'お問い合わせはメールでお願いします。'));
     // 投稿のフォームは「＋」のページに出す。ここには自分の曲などが残る
     const all = uploadBox();
-    $('postbody').replaceChildren(all.firstElementChild);
+    const upload = all.firstElementChild;
+    // 誤タップ防止：「＋」を押した直後は「投稿する」だけを出し、押すとフォームが開く
+    const start = button('投稿する', () => { start.hidden = true; upload.hidden = false; }, 'big');
+    upload.hidden = true;
+    $('postbody').replaceChildren(start, upload);
+    $('postnav').onclick = () => { start.hidden = false; upload.hidden = true; show('post'); };
     return all;
   }
 
