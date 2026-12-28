@@ -150,8 +150,35 @@
     return uploadBox();
   }
 
+  // ---- MP3への変換（端末の中でやる。lamejs を使用） ----
+  async function toMp3(file, progress) {
+    progress(0);
+    if (!window.lamejs) await new Promise((ok, ng) => {
+      const tag = el('script');
+      tag.src = 'lame.min.js';
+      tag.onload = ok;
+      tag.onerror = () => ng(new Error('変換の部品を読みこめません'));
+      document.head.append(tag);
+    });
+    let sound;
+    try { sound = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await file.arrayBuffer()); }
+    catch { throw new Error('この形のファイルは変換できません。WAVかMP3で試してください'); }
+    const channels = Math.min(2, sound.numberOfChannels);
+    const encoder = new lamejs.Mp3Encoder(channels, 44100, 192);
+    const source = [...Array(channels).keys()].map(c => sound.getChannelData(c));
+    const parts = [], size = 1152 * 40;
+    for (let at = 0; at < sound.length; at += size) {
+      const pcm = source.map(d => Int16Array.from(d.subarray(at, at + size), v => Math.max(-1, Math.min(1, v)) * 32767));
+      parts.push(encoder.encodeBuffer(...pcm));
+      progress(Math.floor(at / sound.length * 100));
+      await new Promise(r => setTimeout(r));
+    }
+    parts.push(encoder.flush());
+    return new Blob(parts, { type: 'audio/mpeg' });
+  }
+
   function uploadBox() {
-    const [f, file] = input('曲ファイル（MP3かM4A、15MBまで）', { type: 'file', accept: '.mp3,.m4a', required: true });
+    const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
     const [t, title] = input('曲名', { maxLength: 60, required: true });
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
@@ -164,14 +191,20 @@
     form.append(f, t, v, g, l, w, r, ok);
     form.onsubmit = run(async () => {
       const picked = file.files[0];
-      const ext = picked && picked.name.split('.').pop().toLowerCase();
-      if (!['mp3', 'm4a'].includes(ext)) throw new Error('MP3かM4Aを選んでください');
-      if (picked.size > 15 * 1024 * 1024) throw new Error('15MBまでです');
+      if (!picked) throw new Error('曲ファイルを選んでください');
+      if (picked.size > 200 * 1024 * 1024) throw new Error('元のファイルは200MBまでです');
       if (!rights.checked || !title.value.trim() || !voice.value.trim()) throw new Error('曲名、歌声、権利の確認が必要です');
-      ok.textContent = 'アップロード中…';
-      const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
       try {
-        await must(db.storage.from('songs').upload(path, picked, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
+        // MP3とM4Aで15MB以内ならそのまま。それ以外はMP3に変換してから送る
+        let data = picked, ext = picked.name.split('.').pop().toLowerCase();
+        if (!['mp3', 'm4a'].includes(ext) || picked.size > 15 * 1024 * 1024) {
+          data = await toMp3(picked, n => { ok.textContent = 'MP3に変換中… ' + n + '%'; });
+          ext = 'mp3';
+        }
+        if (data.size > 15 * 1024 * 1024) throw new Error('曲が長すぎます（MP3で15MBまで）');
+        ok.textContent = 'アップロード中…';
+        const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
+        await must(db.storage.from('songs').upload(path, data, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
         const { error } = await db.from('songs').insert({
           title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
           lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)

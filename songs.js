@@ -6,7 +6,7 @@
 const SONGS = [
   {
     name: 'Rerun Girl',
-    file: 'ヒビノナ「Rerun Girl」feat.Hatsune Miku.wav',
+    file: 'ヒビノナ「Rerun Girl」feat.Hatsune Miku.mp3',
     artist: 'ヒビノナ',
     voice: '初音ミク',
     art: '',
@@ -15,7 +15,7 @@ const SONGS = [
   },
   {
     name: 'doでしょう？',
-    file: 'ヒビノナ「doでしょう？」feat.Hatsune Miku.wav',
+    file: 'ヒビノナ「doでしょう？」feat.Hatsune Miku.mp3',
     artist: 'ヒビノナ',
     voice: '初音ミク',
     art: '',
