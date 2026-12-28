@@ -321,6 +321,10 @@ body{padding-bottom:210px}
     <button id="like" type="button" aria-pressed="false">♡ いいね</button>
     <button id="addpl" type="button" aria-expanded="false">＋ 再生リスト</button>
   </div>
+  <div id="sheet" hidden>
+    <div id="choices"></div>
+    <form id="newpl"><input type="text" id="plname" maxlength="30" placeholder="新しいリストの名前" aria-label="新しいリストの名前"><button type="submit">作る</button></form>
+  </div>
   <div class="acts">
     <button id="showly" type="button" aria-expanded="false">歌詞</button>
     <button id="share" type="button">この曲を送る</button>
@@ -328,10 +332,6 @@ body{padding-bottom:210px}
   <div id="lyrics" hidden></div>
   <div id="songporos" hidden></div>
   <button id="report" type="button" hidden>この曲を通報する</button>
-  <div id="sheet" hidden>
-    <div id="choices"></div>
-    <form id="newpl"><input type="text" id="plname" maxlength="30" placeholder="新しいリストの名前" aria-label="新しいリストの名前"><button type="submit">作る</button></form>
-  </div>
   <audio id="audio"></audio>
 </div>
 <script src="config.js"></script>
@@ -644,7 +644,7 @@ function render() {
 render();
 renderSaved();
 $('like').onclick = () => { if (songs[cur]) { flip(saved.likes, key(songs[cur])); save(); renderSaved(); } };
-$('addpl').onclick = () => { $('sheet').hidden = !$('sheet').hidden; $('addpl').setAttribute('aria-expanded', !$('sheet').hidden); };
+$('addpl').onclick = () => { $('sheet').hidden = !$('sheet').hidden; $('addpl').setAttribute('aria-expanded', !$('sheet').hidden); if (!$('sheet').hidden) $('sheet').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
 $('newpl').onsubmit = e => {
   e.preventDefault();
   const name = $('plname').value.trim(), s = songs[cur];
