@@ -500,11 +500,13 @@ function parseLink(item) {
   const auto = { 'YouTube': 'video', 'ニコニコ': 'tv', 'TikTok': 'video', 'SoundCloud': 'music', 'piapro': 'music', 'X': 'talk', 'Instagram': 'photo', 'BOOTH': 'shop', 'リットリンク': 'link' };
   return { url, name, icon, shown: icon || auto[linkName(url)] || 'web' };
 }
+// 画面に出すときは「?」から後ろ（共有の目印など）を隠す。開くのは元のURLのまま
+const shortUrl = url => url.split('?')[0];
 function linkRow(item) {
   const { url, name, shown } = parseLink(item);
   const a = link(url, '', 'linkrow'), mark = el('i'), text = el('span');
   mark.innerHTML = iconSvg(shown);
-  text.append(el('b', name || linkName(url)), el('small', url.replace(/^https?:\/\/(www\.)?/, '')));
+  text.append(el('b', name || linkName(url)), el('small', shortUrl(url).replace(/^https?:\/\/(www\.)?/, '')));
   a.append(mark, text);
   return a;
 }
@@ -514,7 +516,7 @@ function linked(text) {
   text.split(/(https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+)/).forEach((part, i) => {
     if (i % 2 === 0) { p.append(part); return; }
     const url = part.replace(/[.,!?)\]']+$/, '');
-    p.append(link(url, url), part.slice(url.length));
+    p.append(link(url, shortUrl(url)), part.slice(url.length));
   });
   return p;
 }
