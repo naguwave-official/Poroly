@@ -230,6 +230,62 @@
     return uploadBox();
   }
 
+  // ---- 音量をそろえる（どの曲も -14 LUFS くらいにする） ----
+  const TARGET = -14, CEILING = .97;
+  // 人の耳の感じ方に近づけた音の大きさ（ITU-R BS.1770）
+  function loudness(channels, rate) {
+    const biquad = (x, b0, b1, b2, a1, a2) => {
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = 0; i < x.length; i++) {
+        const v = x[i], y = b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = v; y2 = y1; y1 = y; x[i] = y;
+      }
+    };
+    const step = Math.round(rate / 10), power = new Float64Array(Math.floor(channels[0].length / step));
+    for (const data of channels) {
+      const x = Float32Array.from(data);
+      let k = Math.tan(Math.PI * 1681.974450955533 / rate), q = .7071752369554196;
+      const vh = Math.pow(10, 3.999843853973347 / 20), vb = Math.pow(vh, .4996667741545416);
+      let a0 = 1 + k / q + k * k;
+      biquad(x, (vh + vb * k / q + k * k) / a0, 2 * (k * k - vh) / a0, (vh - vb * k / q + k * k) / a0, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0);
+      k = Math.tan(Math.PI * 38.13547087602444 / rate); q = .5003270373238773; a0 = 1 + k / q + k * k;
+      biquad(x, 1, -2, 1, 2 * (k * k - 1) / a0, (1 - k / q + k * k) / a0);
+      for (let n = 0; n < power.length; n++) {
+        let sum = 0;
+        for (let i = n * step; i < (n + 1) * step; i++) sum += x[i] * x[i];
+        power[n] += sum / step;
+      }
+    }
+    const lufs = p => -.691 + 10 * Math.log10(p), mean = a => a.reduce((t, v) => t + v, 0) / a.length;
+    let blocks = [];
+    for (let n = 0; n + 4 <= power.length; n++) blocks.push((power[n] + power[n + 1] + power[n + 2] + power[n + 3]) / 4);
+    blocks = blocks.filter(p => lufs(p) > -70);
+    if (!blocks.length) return null;
+    const gate = lufs(mean(blocks)) - 10;
+    return lufs(mean(blocks.filter(p => lufs(p) > gate)));
+  }
+  // 大きさをそろえる。音が割れそうな所だけ、なめらかに抑える
+  function level(channels, rate) {
+    const now = loudness(channels, rate);
+    if (now === null) return;
+    const gain = Math.min(10, Math.pow(10, (TARGET - now) / 20));
+    const size = Math.round(rate / 200), length = channels[0].length, count = Math.ceil(length / size);
+    const need = new Float32Array(count);
+    for (let n = 0; n < count; n++) {
+      let peak = 0;
+      for (const d of channels) for (let i = n * size, end = Math.min(length, i + size); i < end; i++) peak = Math.max(peak, Math.abs(d[i]));
+      need[n] = peak * gain > CEILING ? CEILING / (peak * gain) : 1;
+    }
+    const soft = need.map((v, n) => Math.min(v, n ? need[n - 1] : v, n + 1 < count ? need[n + 1] : v));
+    for (let n = 1; n < count; n++) soft[n] = Math.min(soft[n], soft[n - 1] + (1 - soft[n - 1]) * .05);
+    for (let n = count - 2; n >= 0; n--) soft[n] = Math.min(soft[n], soft[n + 1] + (1 - soft[n + 1]) * .5);
+    for (const d of channels) for (let i = 0; i < length; i++) {
+      const at = Math.max(0, i / size - .5), n = Math.min(count - 1, Math.floor(at)), m = Math.min(count - 1, n + 1);
+      const v = d[i] * gain * (soft[n] + (soft[m] - soft[n]) * Math.min(1, at - n));
+      d[i] = Math.max(-1, Math.min(1, v));
+    }
+  }
+
   // ---- MP3への変換（端末の中でやる。lamejs を使用） ----
   async function toMp3(file, progress) {
     progress(0);
@@ -246,6 +302,8 @@
     const channels = Math.min(2, sound.numberOfChannels);
     const encoder = new lamejs.Mp3Encoder(channels, 44100, 192);
     const source = [...Array(channels).keys()].map(c => sound.getChannelData(c));
+    await new Promise(r => setTimeout(r, 30));
+    level(source, 44100);
     const parts = [], size = 1152 * 40;
     for (let at = 0; at < sound.length; at += size) {
       const pcm = source.map(d => Int16Array.from(d.subarray(at, at + size), v => Math.max(-1, Math.min(1, v)) * 32767));
@@ -288,6 +346,30 @@
     return d;
   }
 
+  // 前に投稿した曲の音量をそろえる（新しいファイルを置いてから、古いほうを消す）
+  function levelButton() {
+    const todo = mine.filter(s => !s.leveled);
+    if (!todo.length) return [];
+    const b = el('button', '音量をそろえる（' + todo.length + '曲）', 'big');
+    b.onclick = run(async () => {
+      for (const [n, s] of todo.entries()) {
+        const label = (n + 1) + '/' + todo.length + '曲目 ';
+        b.textContent = label + '読みこみ中…';
+        const file = await must(db.storage.from('songs').download(s.path));
+        const data = await toMp3(file, p => { b.textContent = label + '調整中… ' + p + '%'; });
+        if (data.size > 15 * 1024 * 1024) continue;
+        const path = user.id + '/' + crypto.randomUUID() + '.mp3';
+        await must(db.storage.from('songs').upload(path, data, { contentType: 'audio/mpeg' }));
+        const { error } = await db.from('songs').update({ path, leveled: true }).eq('id', s.id);
+        if (error) { await db.storage.from('songs').remove([path]); throw error; }
+        await db.storage.from('songs').remove([s.path]);
+      }
+      await refresh();
+      alert('音量をそろえました。');
+    });
+    return [el('p', '曲ごとの音量の差をなくします。終わるまで、この画面のままにしてください。'), b];
+  }
+
   function uploadBox() {
     const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
     const [p, picture] = input('曲の画像（なくてもOK。正方形に切り取ります）', { type: 'file', accept: 'image/*' });
@@ -314,21 +396,17 @@
       if (picked.size > 200 * 1024 * 1024) throw new Error('元のファイルは200MBまでです');
       if (!rights.checked || !title.value.trim() || !voice.value.trim()) throw new Error('曲名、歌声、権利の確認が必要です');
       try {
-        // MP3とM4Aで15MB以内ならそのまま。それ以外はMP3に変換してから送る
-        let data = picked, ext = picked.name.split('.').pop().toLowerCase();
-        if (!['mp3', 'm4a'].includes(ext) || picked.size > 15 * 1024 * 1024) {
-          data = await toMp3(picked, n => { ok.textContent = 'MP3に変換中… ' + n + '%'; });
-          ext = 'mp3';
-        }
+        // どの形でも、音量をそろえてMP3にしてから送る
+        const data = await toMp3(picked, n => { ok.textContent = '音量をそろえてMP3に変換中… ' + n + '%'; }), ext = 'mp3';
         if (data.size > 15 * 1024 * 1024) throw new Error('曲が長すぎます（MP3で15MBまで）');
         ok.textContent = 'アップロード中…';
         const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
-        await must(db.storage.from('songs').upload(path, data, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
+        await must(db.storage.from('songs').upload(path, data, { contentType: 'audio/mpeg' }));
         let art = '';
         try { if (picture.blob) art = await putImage('art', picture.blob); }
         catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
-          art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: false,
+          art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: false, leveled: true,
           lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)
         });
         if (error) {
@@ -377,7 +455,7 @@
     });
     const wrap = el('div');
     wrap.append(box('曲を投稿する', form),
-      box('自分の曲', ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
+      box('自分の曲', ...levelButton(), ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
       ...(mine.length ? [playlistBox()] : []));
     return wrap;
   }
