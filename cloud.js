@@ -12,6 +12,7 @@
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
     el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。公式のフォローは外せません。ほかのフォローはいつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろりとその返信（ほかの利用者に公開されます）、曲への応援（作者には応援があったことだけが伝わり、誰からかは伝わりません）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '公式のプロフィールを見ると、ニックネームと見た日時が運営にだけ伝わります。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -590,6 +591,24 @@
     });
     return list.length ? [box('見えなくしたぽろり', ...list)] : [];
   }
+
+  // ---- 公式のプロフィールを見にきた人（公式アカウントにだけ表示） ----
+  window.profileVisit = async (info, official) => {
+    if (!user || !info || !official) return;
+    // 記録できなくても、プロフィールはそのまま見られる
+    if (!admin) { await db.rpc('visit_official'); return; }
+    if (info.user_id !== user.id) return;
+    const shown = window.shownArtist, { data, error } = await db.rpc('official_visitors');
+    if (error || window.shownArtist !== shown) return;
+    const d = el('details');
+    d.append(el('summary', '見にきた人（公式だけに見えます）'), ...(data.length ? data.map(v => {
+      const line = el('div', '', 'person'), main = el('div');
+      main.append(el('b', v.name, 'pname'), el('span', new Date(v.visited_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), 'pbio'));
+      line.append(main);
+      return line;
+    }) : [el('p', 'まだいません', 'empty')]));
+    $('artistinfo').append(d);
+  };
 
   // ---- マイページ ----
   function artistBox() {

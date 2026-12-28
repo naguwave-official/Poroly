@@ -575,6 +575,7 @@ function showArtist(name, page) {
   }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
   $('player').hidden = true;
+  if (window.profileVisit) window.profileVisit(info, official);
   show('artist');
 }
 const lyricsBox = $('lyrics'); // 画像を入れ替えても消えないように持っておく
