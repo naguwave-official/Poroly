@@ -717,7 +717,7 @@ function prefetch() {
     .finally(() => { s.loading = false; });
 }
 // 曲を切り替えるときの「プッ」という音を防ぐ：一瞬で音を絞ってから切り替えて、次の曲はふわっと上げる
-let fading = 0;
+let fading = 0, fadedAt = 0;
 function ramp(to, id, done) {
   const from = audio.volume, start = performance.now();
   const step = () => {
@@ -730,6 +730,7 @@ function ramp(to, id, done) {
 }
 function load(url) {
   const id = ++fading;
+  fadedAt = performance.now();
   const start = quiet => {
     audio.src = url;
     audio.volume = quiet ? 0 : 1;
@@ -876,6 +877,8 @@ const progress = () => {
   $('seek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
 };
 audio.ontimeupdate = audio.onloadedmetadata = progress;
+// 画面を消しているとタイマーが遅れて、音量が下がったまま（再生中なのに無音）になることがある。曲が進んでいたら戻す
+audio.addEventListener('timeupdate', () => { if (audio.volume < 1 && performance.now() - fadedAt > 500) audio.volume = 1; });
 $('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
 const icon = () => ['icon', 'miniicon'].forEach(id => $(id).setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'));
 $('minitoggle').onclick = () => $('toggle').click();
