@@ -603,12 +603,38 @@ function prefetch() {
     .catch(() => {})
     .finally(() => { s.loading = false; });
 }
+// 曲を切り替えるときの「プッ」という音を防ぐ：一瞬で音を絞ってから切り替えて、次の曲はふわっと上げる
+let fading = 0;
+function ramp(to, id, done) {
+  const from = audio.volume, start = performance.now();
+  const step = () => {
+    if (id !== fading) return;
+    const k = Math.min(1, (performance.now() - start) / 80);
+    audio.volume = from + (to - from) * k;
+    if (k < 1) setTimeout(step, 8); else if (done) done();
+  };
+  step();
+}
+function load(url) {
+  const id = ++fading;
+  const start = quiet => {
+    audio.src = url;
+    audio.volume = quiet ? 0 : 1;
+    audio.play().then(() => { if (quiet) ramp(1, id); }).catch(() => {
+      if (id !== fading) return;
+      audio.volume = 1;
+      $('now').textContent = '再生ボタンを押してください';
+    });
+  };
+  // 止まっているときや、画面を閉じて聴いているときは、待たずに切り替える
+  if (audio.paused || audio.ended || document.hidden) start(false);
+  else ramp(0, id, () => setTimeout(() => { if (id === fading) start(true); }, 30));
+}
 function play(i) {
   if (!songs.length) return;
   cur = (i + songs.length) % songs.length;
   const s = songs[cur];
-  audio.src = s.url;
-  audio.play().catch(() => { $('now').textContent = '再生ボタンを押してください'; });
+  load(s.url);
   $('now').textContent = s.name;
   $('title').textContent = (s.warning ? '⚠ ' : '') + s.name;
   $('miniart').replaceChildren(artImg(s, true));
