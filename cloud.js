@@ -204,14 +204,13 @@
   async function loadPoros() {
     const rows = await must(db.from('pororis').select('*').order('created_at', { ascending: false }).limit(50));
     likes = await must(db.from('poro_likes').select('*'));
-    const top = el('button', '＋ ぽろりする', 'big');
-    top.onclick = () => compose();
+    const top = el('p', '曲の再生画面の「この曲を引用してぽろり」から書けます。', 'empty');
     // 自分の曲で見えなくしたものは、自分の画面には出さない
     const list = rows.filter(p => {
       const s = songs.find(x => x.id === p.song_id);
       return s && !(p.hidden_by_artist && s.user_id === user.id);
     });
-    $('poros').replaceChildren(top, ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。最初のひとことをどうぞ。', 'empty')]));
+    $('poros').replaceChildren(top, ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。', 'empty')]));
   }
   // 再生画面（曲のページ）に、その曲のぽろりを並べる
   window.songPoros = async s => {
@@ -220,7 +219,7 @@
     box.hidden = !(s && s.id);
     if (box.hidden) return;
     box.dataset.song = s.id;
-    const write = el('button', '＋ この曲でぽろり', 'big');
+    const write = el('button', '❝ この曲を引用してぽろり', 'big');
     write.onclick = () => compose(s.id);
     box.append(el('h2', 'この曲のぽろり'), write);
     const { data, error } = await db.from('pororis').select('*').eq('song_id', s.id).order('created_at', { ascending: false }).limit(50);
@@ -288,22 +287,23 @@
     card.append(tools);
     return card;
   }
+  // 聴いている曲を引用して書く
   function compose(songId) {
-    if (!songs.some(s => s.id)) { alert('まだ曲がありません'); return; }
+    const s = songs.find(x => x.id === songId);
+    if (!s) return;
     const over = el('div', '', 'crop compose'), form = el('form', '', 'form');
-    const pick = el('label', 'そえる曲'), select = el('select');
-    select.append(...songs.filter(s => s.id).map(s => new Option(s.name + (s.artist ? ' ／ ' + s.artist : ''), s.id)));
-    if (songId) select.value = songId;
-    pick.append(select);
+    const quote = el('div', '', 'quote'), words = el('span');
+    words.append(el('b', s.name), el('small', s.artist || ''));
+    quote.append(artImg(s, true), words);
     const [b, body] = input('ひとこと（140文字まで）', { rows: 5, maxLength: 140, required: true });
     const bar = el('div', '', 'cropbar'), cancel = el('button', 'やめる'), ok = el('button', 'ぽろりする');
     ok.type = 'submit';
     cancel.onclick = () => over.remove();
     bar.append(cancel, ok);
-    form.append(bar, pick, b, el('p', 'みんなに見えます。比べたり、下げたりしないでね。', 'empty'));
+    form.append(bar, b, quote, el('p', 'みんなに見えます。比べたり、下げたりしないでね。', 'empty'));
     form.onsubmit = run(async () => {
       if (!body.value.trim()) return;
-      await must(db.from('pororis').insert({ song_id: select.value, body: body.value.trim() }));
+      await must(db.from('pororis').insert({ song_id: s.id, body: body.value.trim() }));
       over.remove();
       await reloadPoros();
     });
