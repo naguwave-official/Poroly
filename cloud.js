@@ -1072,7 +1072,30 @@
     await loadFollows();
     await loadPoros();
     await renderAccount();
+    approvalNotice();
   }
+
+  // ---- 承認されたお知らせ（端末ごとに1回だけ出して、ベルに●をつける） ----
+  let told = false;
+  function approvalNotice() {
+    if (admin || !artist || artist.status !== 'approved') return;
+    $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', 'マイページから曲を投稿できます。')));
+    const seen = 'poroly-approved-' + user.id;
+    try { if (localStorage.getItem(seen)) return; } catch { if (told) return; }
+    $('bell').textContent = 'お知らせ●';
+    $('bell').addEventListener('click', () => {
+      try { localStorage.setItem(seen, '1'); } catch { }
+      $('bell').textContent = 'お知らせ';
+    }, { once: true });
+    if (!told) { told = true; setTimeout(() => alert('🎉 アーティスト登録が承認されました！\nマイページから曲を投稿できます。'), 300); }
+  }
+
+  // 申請中の人がアプリに戻ってきたら、承認されたかを見に行く
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden || !user || !artist || artist.status !== 'pending') return;
+    const { data } = await db.from('artists').select('status').eq('user_id', user.id).maybeSingle();
+    if (data && data.status !== 'pending') await refresh();
+  });
 
   async function enter() {
     profile = await must(db.from('profiles').select('*').eq('id', user.id).maybeSingle());
@@ -1083,7 +1106,6 @@
     await sync();
     await refresh();
     gate.hidden = true;
-    if (artist && artist.status === 'approved') $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', 'マイページから曲を投稿できます。')));
     const want = sessionStorage.getItem('poroly-song') || location.hash;
     sessionStorage.removeItem('poroly-song');
     const i = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === want);
