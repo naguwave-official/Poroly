@@ -126,6 +126,10 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .form .linkedit{position:relative}
 .form .linkedit .del{position:absolute;right:0;top:10px;margin:0;padding:2px 12px}
 .linkedit summary{padding:8px 0;font-size:13px}
+.order{display:flex;gap:6px;align-items:flex-start;border-top:1px solid #3a3a3a}
+.order details{flex:1;min-width:0}
+.form .order button,.order button{margin:8px 0 0;padding:6px 12px}
+.order button:disabled{opacity:.3}
 .code{font-size:28px;font-weight:700;color:#fff;letter-spacing:2px}
 .item{border-top:1px solid #333;padding:10px 0;overflow-wrap:anywhere}
 .item p{margin:0 0 6px}
@@ -383,7 +387,8 @@ async function shareProfile(info) {
 }
 function showArtist(name, page) {
   $('artistname').textContent = name;
-  const own = songs.filter(s => s.artist === name);
+  // 本人が決めた順。まだ並べていない曲（新しい投稿）は上に
+  const own = songs.filter(s => s.artist === name).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
   const info = page || (window.PAGES || []).find(p => p.artist && p.name === name);
   const fan = info && !info.artist; // ふつうのユーザーのページ
   const official = info ? info.official : own.length && own.every(s => s.official);

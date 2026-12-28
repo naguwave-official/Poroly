@@ -175,10 +175,10 @@
     const rows = await must(db.from('songs').select('*').order('created_at', { ascending: false }));
     const urls = rows.length ? await must(db.storage.from('songs').createSignedUrls(rows.map(r => r.path), 60 * 60 * 24)) : [];
     const playing = songs[cur] ? key(songs[cur]) : null;
-    mine = rows.filter(r => r.user_id === user.id);
+    mine = rows.filter(r => r.user_id === user.id).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
     const cloud = rows.map((r, i) => ({
       id: r.id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
-      warning: r.warning, hidden: r.hidden, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
+      warning: r.warning, hidden: r.hidden, pos: r.pos, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
@@ -301,7 +301,14 @@
         await refresh();
       } finally { ok.textContent = '公開する'; }
     });
-    const list = mine.map(s => {
+    // ↑↓ で、プロフィールに並ぶ順番を変える
+    const move = (from, by) => async () => {
+      const next = mine.slice();
+      next.splice(from + by, 0, ...next.splice(from, 1));
+      for (const [n, song] of next.entries()) await must(db.from('songs').update({ pos: n }).eq('id', song.id));
+      await refresh();
+    };
+    const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
       const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
       pic.onchange = run(async () => {
@@ -322,10 +329,16 @@
           if (s.art) await db.storage.from('pages').remove([s.art]);
           await refresh();
         }, 'del'));
-      return d;
+      const row = el('div', '', 'order'), up = button('↑', move(n, -1)), down = button('↓', move(n, 1));
+      up.setAttribute('aria-label', '上へ');
+      down.setAttribute('aria-label', '下へ');
+      up.disabled = n === 0;
+      down.disabled = n === mine.length - 1;
+      row.append(d, ...(mine.length > 1 ? [up, down] : []));
+      return row;
     });
     const wrap = el('div');
-    wrap.append(box('曲を投稿する', form), box('自分の曲', ...(list.length ? list : [el('p', 'まだありません')])));
+    wrap.append(box('曲を投稿する', form), box('自分の曲', ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])));
     return wrap;
   }
 
