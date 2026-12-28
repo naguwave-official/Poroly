@@ -532,7 +532,9 @@ function showArtist(name, page) {
   if (lists.length) $('artistsongs').append(el('h2', '再生リスト'), ...lists.map(l => {
     const d = el('details');
     d.append(el('summary', l.name));
-    songRows(d, l.song_ids, '曲がありません');
+    // 投稿した順（古い曲が先）に並べて流す
+    const when = id => Date.parse((songs.find(s => key(s) === id) || {}).created_at) || 0;
+    songRows(d, [...l.song_ids].sort((a, b) => when(a) - when(b)), '曲がありません');
     return d;
   }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
