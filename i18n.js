@@ -323,7 +323,8 @@
   const picker = () => {
     const wrap = document.createElement('label'), sel = document.createElement('select');
     wrap.className = 'langpick';
-    wrap.append('🌐 ' + (n < 0 ? '言葉 / Language' : T.get('言葉')[n]), sel);
+    wrap.append('🌐', sel);
+    sel.setAttribute('aria-label', 'Language / 言葉');
     for (const [code, name] of Object.entries(LANGS)) sel.append(new Option(name, code, false, code === lang));
     sel.onchange = () => {
       try { localStorage.setItem('poroly-lang', sel.value); } catch { }
@@ -331,8 +332,22 @@
     };
     return wrap;
   };
-  const account = document.getElementById('account');
-  if (account) account.after(picker());
+  // どの画面でも右上から変えられる。ホームは「お知らせ」の横
+  const bell = document.getElementById('bell');
+  if (bell) {
+    const side = document.createElement('span');
+    side.className = 'topside';
+    bell.replaceWith(side);
+    side.append(picker(), bell);
+  }
+  for (const id of ['search', 'library', 'mypage', 'news']) {
+    const head = document.querySelector('#' + id + ' > h2');
+    if (!head) continue;
+    const row = document.createElement('div');
+    row.className = 'headrow';
+    head.replaceWith(row);
+    row.append(head, picker());
+  }
   const gate = document.getElementById('gate');
   const gatePicker = () => { if (gate && gate.firstChild && !gate.querySelector('.langpick')) gate.append(picker()); };
   if (gate) new MutationObserver(gatePicker).observe(gate, { childList: true, subtree: true });
