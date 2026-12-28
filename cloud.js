@@ -232,10 +232,16 @@
     return card;
   }
   // その ぽろり の返信欄だけを作り直す
+  const openReplies = new Set();
   function drawReplies(p, list) {
     const s = songs.find(x => x.id === p.song_id);
     list.replaceChildren(...poroReplies.filter(r => r.poro_id === p.id).map(r => replyCard(r, p, s)));
-    list.hidden = !list.childNodes.length;
+    // 返信は「返信を表示」を押すまで閉じておく（数は出さない）
+    const open = openReplies.has(p.id), more = list.previousElementSibling;
+    list.hidden = !open || !list.childNodes.length;
+    more.hidden = !list.childNodes.length;
+    more.textContent = open ? '返信を隠す' : '返信を表示';
+    more.setAttribute('aria-expanded', open);
   }
   async function reloadReplies(p, card) {
     await loadReplies();
@@ -459,11 +465,14 @@
     }));
     if (!mineToo) tools.prepend(translateButton(p.body));
     if (s) tools.prepend(button('返信', () => writer({ song: s, label: (page ? page.name : p.name) + 'さんへの返信', max: 140, ok: '返信する',
-      send: async body => { await must(db.from('poro_replies').insert({ poro_id: p.id, body })); await reloadReplies(p); } })));
+      send: async body => { await must(db.from('poro_replies').insert({ poro_id: p.id, body })); openReplies.add(p.id); await reloadReplies(p); } })));
     card.append(tools);
     const answers = el('div', '', 'replies');
     card.dataset.poro = p.id;
-    card.append(answers);
+    const more = el('button', '', 'more');
+    more.type = 'button';
+    more.onclick = () => { openReplies.has(p.id) ? openReplies.delete(p.id) : openReplies.add(p.id); drawReplies(p, answers); };
+    card.append(more, answers);
     drawReplies(p, answers);
     return card;
   }
