@@ -224,6 +224,12 @@ body{padding-bottom:210px}
 .quote img{width:56px;height:56px;border-radius:8px;object-fit:cover}
 .quote span{min-width:0;overflow-wrap:anywhere}
 .quote small{display:block;color:#aaa}
+#feedback button { display: block; width: 100%; text-align: left; margin-top: 8px; }
+.guide { position: fixed; inset: 0; z-index: 900; background: #000c; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.guide > div { width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; background: #1b1b1f; border: 1px solid #333; border-radius: 18px; padding: 20px; text-align: left; }
+.guide h2 { margin: 0 0 14px; }
+.guide .gitem { margin-bottom: 14px; }
+.guide .gitem p { margin: 4px 0 0; color: #bbb; line-height: 1.6; font-size: 14px; }
 #update { position: fixed; z-index: 1000; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #222; color: #fff; font-size: 13px; box-shadow: 0 6px 20px #0005; }
 #update button { flex: none; border: 0; border-radius: 999px; padding: 8px 14px; background: #fff; color: #222; font-weight: 700; }
 </style>
@@ -289,6 +295,7 @@ body{padding-bottom:210px}
 <section class="page" id="news" hidden>
   <h2>お知らせ</h2>
   <div id="newsextra"></div>
+  <div id="feedback"></div>
   <div class="box"><b>Porolyができました</b>曲の再生、投稿、コメント、ぽろりが使えます。</div>
 </section>
 <section class="page" id="edit" hidden></section>

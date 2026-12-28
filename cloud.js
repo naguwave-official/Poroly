@@ -1103,7 +1103,67 @@
     await loadPoros();
     await renderAccount();
     approvalNotice();
+    await feedbackNotice();
   }
+
+  // ---- 自分の曲に感想が届いたお知らせ（数は出さない） ----
+  let unbell = null;
+  async function feedbackNotice() {
+    const own = songs.filter(s => s.id && s.user_id === user.id);
+    const box1 = $('feedback');
+    if (!own.length) { box1.replaceChildren(); return; }
+    const ids = own.map(s => s.id), seenKey = 'poroly-feedback-' + user.id;
+    let seen = '';
+    try { seen = localStorage.getItem(seenKey) || ''; } catch { }
+    const got = [];
+    for (const [table, word] of [['comments', 'コメント'], ['pororis', 'ぽろり']]) {
+      // うまく読めなくても、アプリはそのまま使えるようにする
+      const { data } = await db.from(table).select(table === 'pororis' ? 'song_id, user_id, created_at, hidden_by_artist' : 'song_id, user_id, created_at').in('song_id', ids).order('created_at', { ascending: false }).limit(50);
+      (data || []).filter(x => x.user_id !== user.id && !x.hidden_by_artist).forEach(x => got.push({ ...x, word }));
+    }
+    got.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    const lines = new Map();
+    got.forEach(x => {
+      const k = x.song_id + x.word;
+      if (!lines.has(k)) lines.set(k, x);
+    });
+    const fresh = x => !seen || Date.parse(x.created_at) > Date.parse(seen);
+    box1.replaceChildren(...(lines.size ? [box('あなたの曲に届いた感想', ...[...lines.values()].slice(0, 20).map(x => {
+      const s = own.find(o => o.id === x.song_id);
+      return button((fresh(x) ? '● ' : '') + '「' + s.name + '」に' + x.word + 'が届いています', () => {
+        queue = null; play(songs.indexOf(s)); $('player').hidden = false;
+      });
+    }))] : []));
+    if (!got.length || !fresh(got[0])) return;
+    const bell = $('bell');
+    const before = bell.textContent;
+    bell.textContent = 'お知らせ●';
+    if (unbell) bell.removeEventListener('click', unbell);
+    unbell = () => {
+      try { localStorage.setItem(seenKey, got[0].created_at); } catch { }
+      bell.textContent = before === 'お知らせ●' && admin ? before : 'お知らせ';
+    };
+    bell.addEventListener('click', unbell, { once: true });
+  }
+
+  // ---- はじめての人への案内（端末ごとに1回だけ） ----
+  function welcomeGuide() {
+    try { if (localStorage.getItem('poroly-guide')) return; localStorage.setItem('poroly-guide', '1'); } catch { return; }
+    const back = el('div', '', 'guide'), card = el('div');
+    const item = (title, text) => { const d = el('div', '', 'gitem'); d.append(el('b', title), el('p', text)); return d; };
+    card.setAttribute('role', 'dialog');
+    card.append(el('h2', 'Porolyへようこそ'),
+      item('❝ ぽろりって？', '曲を引用して書く、140文字までのひとことです。ホームに並んで、ほかの人が曲と出会うきっかけになります。'),
+      item('💬 コメント', '曲のページに残る感想です。'),
+      item('📣 応援', '作った人にだけ届きます。'),
+      el('p', 'ここには、順位も数もありません。', 'empty'),
+      button('はじめる', () => back.remove(), 'big'));
+    back.append(card);
+    document.body.append(back);
+  }
+
+  // 戻ってきたときに、新しい感想がないか見る
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && user && profile && gate.hidden) feedbackNotice().catch(() => { }); });
 
   // ---- 承認されたお知らせ（端末ごとに1回だけ） ----
   let told = false;
@@ -1136,6 +1196,7 @@
     await sync();
     await refresh();
     gate.hidden = true;
+    welcomeGuide();
     const want = sessionStorage.getItem('poroly-song') || location.hash;
     sessionStorage.removeItem('poroly-song');
     const i = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === want);
