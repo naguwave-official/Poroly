@@ -68,7 +68,7 @@
       location.reload();
     }));
   async function google(choose) {
-    if (location.hash.startsWith('#song=')) sessionStorage.setItem('poroly-song', location.hash);
+    if (/^#(song|artist)=/.test(location.hash)) sessionStorage.setItem('poroly-song', location.hash);
     const options = { redirectTo: location.origin + location.pathname };
     if (choose) options.queryParams = { prompt: 'select_account' };
     const { error } = await db.auth.signInWithOAuth({ provider: 'google', options });
@@ -548,6 +548,12 @@
     sessionStorage.removeItem('poroly-song');
     const i = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === want);
     if (i >= 0) { play(i); $('player').hidden = false; }
+    if (want.startsWith('#artist=')) {
+      const p = window.PAGES.find(p => p.artist && '#artist=' + p.user_id === want);
+      history.replaceState(null, '', location.pathname);
+      if (p) showArtist(p.name, p);
+      else alert('このプロフィールは見つかりませんでした');
+    }
   }
 
   say(el('p', '読み込み中…'));

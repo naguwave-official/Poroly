@@ -374,6 +374,13 @@ function avatar(info, official, fan) {
   else a.insertAdjacentHTML('beforeend', official ? OFFICIAL : MARK);
   return a;
 }
+async function shareProfile(info) {
+  const url = location.href.split('#')[0] + '#artist=' + info.user_id;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Poroly', text: info.name + 'のプロフィール｜Poroly', url });
+    else { await navigator.clipboard.writeText(url); alert('リンクをコピーしました'); }
+  } catch (e) {}
+}
 function showArtist(name, page) {
   $('artistname').textContent = name;
   const own = songs.filter(s => s.artist === name);
@@ -388,6 +395,11 @@ function showArtist(name, page) {
   head.append(banner, avatar(info, official, fan));
   $('artisthead').replaceChildren(head);
   if (info && info.bio) $('artistinfo').append(fan ? el('p', info.bio, 'bio') : linked(info.bio));
+  if (info && !fan && info.user_id) {
+    const b = el('button', 'プロフィールを共有', 'yt edit');
+    b.onclick = () => shareProfile(info);
+    $('artistinfo').prepend(b);
+  }
   if (info && window.ME && info.user_id === window.ME) {
     const b = el('button', 'プロフィールを編集', 'yt edit');
     b.onclick = () => window.openEdit();
