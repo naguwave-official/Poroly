@@ -179,6 +179,14 @@ footer .minitext #now{display:block;width:100%;padding:4px 0;border:0;text-align
 #mini svg{width:30px;height:30px;fill:#fff}
 body{padding-bottom:210px}
 #mini:has(#miniart[hidden]) .minitext #now{text-align:center;font-weight:400}
+@keyframes pagein{from{opacity:0;transform:translateX(18px)}}
+@keyframes playerin{from{opacity:.4;transform:translateY(100%)}}
+@keyframes fadein{from{opacity:0}}
+.page:not([hidden]){animation:pagein .22s ease-out}
+#player:not([hidden]){animation:playerin .28s cubic-bezier(.2,.8,.2,1)}
+.crop{animation:fadein .2s}
+#toast{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);z-index:1100;background:#fff;color:#000;border-radius:99px;padding:10px 18px;font-size:13px;white-space:nowrap;animation:fadein .2s}
+@media (prefers-reduced-motion:reduce){.page:not([hidden]),#player:not([hidden]),.crop,#toast{animation:none}}
 </style>
 </head>
 <body>
@@ -423,6 +431,7 @@ async function shareProfile(info) {
   } catch (e) {}
 }
 function showArtist(name, page) {
+  window.shownArtist = { name, page: page || null };
   $('artistname').textContent = name;
   // 本人が決めた順。まだ並べていない曲（新しい投稿）は上に
   const own = songs.filter(s => s.artist === name).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
@@ -691,8 +700,51 @@ if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('nexttrack', next);
   navigator.mediaSession.setActionHandler('previoustrack', prev);
 }
+// ---- 「戻る」（端からのスワイプ）で、アプリが閉じずに前の画面にもどる ----
+(() => {
+  const view = () => {
+    const page = (document.querySelector('.page:not([hidden])') || {}).id || 'home';
+    return { page, player: !$('player').hidden, crop: !!document.querySelector('.crop'), artist: page === 'artist' ? window.shownArtist : null };
+  };
+  const same = (a, b) => a.page === b.page && a.player === b.player && a.crop === b.crop && (a.artist && a.artist.name) === (b.artist && b.artist.name);
+  let stack = [], ignore = 0, toast;
+  history.replaceState({ base: true }, '');
+  const push = v => { history.pushState({ v }, ''); stack.push(v); };
+  // 最初のタップで「戻る」の受け皿を作る（タップなしで作った履歴はブラウザに飛ばされる）
+  document.addEventListener('click', () => { if (!stack.length) push(view()); }, true);
+  const changed = () => {
+    const v = view(), top = stack[stack.length - 1];
+    if (!top || same(v, top)) return;
+    if (stack.length > 1 && same(v, stack[stack.length - 2])) { stack.pop(); ignore++; history.back(); }
+    else if (v.crop || !navigator.userActivation || navigator.userActivation.isActive) push(v);
+    else { stack[stack.length - 1] = v; history.replaceState({ v }, ''); }
+  };
+  const watch = new MutationObserver(changed);
+  document.querySelectorAll('.page, #player').forEach(n => watch.observe(n, { attributes: true, attributeFilter: ['hidden'] }));
+  watch.observe(document.body, { childList: true });
+  const apply = v => {
+    const cancel = document.querySelector('.crop .cropbar button');
+    if (cancel && !v.crop) cancel.click();
+    if (v.page === 'artist' && v.artist) showArtist(v.artist.name, v.artist.page);
+    else show(v.page);
+    $('player').hidden = !v.player;
+  };
+  addEventListener('popstate', () => {
+    if (ignore) { ignore--; return; }
+    if (!stack.length) return;
+    stack.pop();
+    if (stack.length) return apply(stack[stack.length - 1]);
+    apply({ page: 'home', player: false, crop: false });
+    if (toast) toast.remove();
+    toast = el('div', 'もう一度戻ると閉じます');
+    toast.id = 'toast';
+    document.body.append(toast);
+    setTimeout(() => toast.remove(), 2500);
+  });
+})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="cloud.js"></script>
+<script src="cloud.js">
+</script>
 </body>
 </html>
