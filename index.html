@@ -100,9 +100,29 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .item p{margin:0 0 6px}
 #report{align-self:center;border:0;background:none;color:#aaa;font-size:13px}
 #report[hidden]{display:none}
+#splash{position:fixed;inset:0;z-index:10;background:#0a0a0b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;color:#fff;animation:sp-out .45s ease 2.85s forwards}
+#splash .sp-logo{display:flex;align-items:baseline;font-size:min(19vw,88px);font-weight:700;line-height:1}
+#splash .sp-t{opacity:0;animation:sp-in .7s ease 1.15s forwards}
+#splash .sp-o{position:relative;display:inline-block;width:.5667em;height:.7333em;margin:0 .033em;transform:translateY(.2667em)}
+#splash svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:sp-fall .75s cubic-bezier(.55,0,.9,.55) .2s both,sp-land .5s ease-out .95s forwards}
+#splash path{fill:#fff;stroke:#fff;stroke-width:11;stroke-linejoin:round;animation:sp-hollow .55s ease 1.1s forwards}
+#splash i{position:absolute;left:50%;top:92%;width:2.6em;height:.7em;margin:-.35em 0 0 -1.3em;border:2px solid #fff;border-radius:50%;opacity:0;animation:sp-ripple 1.3s cubic-bezier(.2,.6,.4,1) .95s forwards}
+#splash i+i{animation-delay:1.18s}
+#splash p{margin:0;font-size:16px;letter-spacing:.18em;opacity:0;animation:sp-in .7s ease 1.7s forwards}
+@keyframes sp-fall{0%{transform:translateY(-60vh) rotate(0) scale(.9,1.12);opacity:0}15%{opacity:1}100%{transform:translateY(0) rotate(0) scale(.94,1.08);opacity:1}}
+@keyframes sp-land{0%{transform:rotate(0) scale(1.22,.8)}45%{transform:rotate(26deg) scale(.95,1.05)}100%{transform:rotate(20deg) scale(1)}}
+@keyframes sp-hollow{to{fill:rgba(255,255,255,0)}}
+@keyframes sp-ripple{0%{opacity:.8;transform:scale(.15)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes sp-in{to{opacity:1}}
+@keyframes sp-out{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}#splash .sp-t,#splash p{opacity:1}#splash path{fill:none}#splash svg{transform:rotate(20deg)}#splash{animation-delay:1s}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true" onclick="this.remove()" onanimationend="if(event.target===this)this.remove()">
+  <div class="sp-logo"><span class="sp-t">Por</span><span class="sp-o"><i></i><i></i><svg viewBox="0 0 68 88"><path d="M34 6C44 28 62 40 62 56a28 28 0 0 1-56 0c0-16 18-28 28-50z"/></svg></span><span class="sp-t">ly</span></div>
+  <p>曲と、ぽろりと出会う。</p>
+</div>
 <section class="page" id="home">
   <div class="top"><h1 class="logo" aria-label="Poroly">Por<svg width="17" height="22" viewBox="0 0 68 88" aria-hidden="true"><path d="M34 6C44 28 62 40 62 56a28 28 0 0 1-56 0c0-16 18-28 28-50z" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/></svg>ly</h1><button id="bell" type="button">お知らせ</button></div>
   <button class="big" id="omakase" type="button">▶ おまかせ再生</button>
