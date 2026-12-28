@@ -215,7 +215,7 @@
     const cancel = button('申請を取り消す', async () => { await must(db.from('artists').delete().eq('user_id', user.id)); await refresh(); });
     if (artist.status === 'pending') {
       const post = el('a', 'Xでポストする', 'yt');
-      post.href = 'https://x.com/intent/post?text=' + encodeURIComponent('@NAGUWAVE\nPorolyのアーティスト申請をしました💧\nみんなもPorolyに投稿しよう！\n\n合言葉：' + artist.code + '\n' + location.origin + location.pathname + '\n#Poroly');
+      post.href = 'https://x.com/intent/post?text=' + encodeURIComponent('Porolyのアーティスト申請をしました💧\nみんなもPorolyに投稿しよう！\n\n合言葉：' + artist.code + '\n' + location.origin + location.pathname + '\n@NAGUWAVE #Poroly');
       post.target = '_blank';
       post.rel = 'noopener';
       return box('申請中（あと少し！）',
