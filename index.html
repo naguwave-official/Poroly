@@ -246,6 +246,9 @@ body{padding-bottom:210px}
 .poro .tools button{border:0;background:none;color:#aaa;padding:8px 10px;font-size:13px}
 .poro .tools button[aria-pressed="true"]{color:#ff8fab}
 .poro .got{margin:0;font-size:12px;color:#ff8fab}
+.officialpage .banner{position:relative;background:radial-gradient(circle at 70% 30%,#4a4a55,#17171a 70%);border:1.5px solid #fff;box-shadow:0 0 16px rgba(255,255,255,.3)}
+.officialpage .banner:empty::after{content:'Poroly';position:absolute;right:18px;bottom:14px;font-size:34px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.8)}
+.officialpage .officialtag{display:table;margin:0 0 12px;padding:4px 12px;border-radius:999px;background:#fff;color:#111;font-size:12px;font-weight:700}
 .poro.official{border:1.5px solid #fff;background:linear-gradient(160deg,#26262c,#141416 70%);box-shadow:0 0 14px rgba(255,255,255,.28)}
 .poro.official>.got:first-child{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#fff;color:#111;font-weight:700}
 .compose{overflow-y:auto}
@@ -350,6 +353,7 @@ body{padding-bottom:210px}
   <p class="empty">まだありません</p>
   </div>
   <div id="news-ops" hidden>
+  <div class="box"><b>公式プロフィールの足あとについて（12月28日）</b><p>・どんな人が公式を訪ねてくれているかを知って、Porolyをもっと良くするために、公式のプロフィールを見ると、ニックネームと見た日時が運営に伝わるようになりました</p><p>・ほかの利用者には見えません</p></div>
   <div class="box"><b>曲の削除とタグについて（12月28日）</b><p>・誤って削除しないように、曲の削除は運営が行うようになりました。消したいときはお問い合わせください</p><p>・投稿したあとでも、曲にタグを付けられるようになりました</p></div>
   <div class="box"><b>Porolyを更新しました（12月28日）</b><p>・ぽろりに返信できるように</p><p>・フォロー中の人の新曲がお知らせに</p><p>・再生リストの並べ替えができるように</p><p>・5か国語に対応</p><p>・曲の画像が白く光ります</p><p>・画像をタップすると歌詞が見られます</p><p>※公式アカウントのフォローは外せなくなりました</p></div>
   <div class="box"><b>Porolyができました</b>曲の再生、投稿、コメント、ぽろりが使えます。</div>
@@ -575,6 +579,9 @@ function showArtist(name, page) {
   }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
   $('player').hidden = true;
+  // 公式のプロフィールは、公式らしい見た目にする
+  $('artist').classList.toggle('officialpage', !!official);
+  if (official) $('artistinfo').prepend(el('p', '公式アカウント', 'officialtag'));
   if (window.profileVisit) window.profileVisit(info, official);
   show('artist');
 }
@@ -828,7 +835,7 @@ function newsTab(name) {
 }
 document.querySelectorAll('#newstabs button').forEach(b => b.onclick = () => newsTab(b.dataset.news));
 // 新しい更新のお知らせは、開くまで●を付ける
-const NEWS = '2026-12-28-2';
+const NEWS = '2026-12-28-3';
 try {
   if (localStorage.getItem('poroly-news') !== NEWS) {
     $('bell').textContent = 'お知らせ●';
