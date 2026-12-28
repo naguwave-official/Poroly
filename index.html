@@ -123,6 +123,8 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 #lyrics[hidden]{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips:empty{display:none}
+#news-me>.empty{display:none}
+#newsextra:empty+#feedback:empty+.empty{display:block}
 .chips button{padding:6px 14px;font-size:14px;background:none}
 .chips button[aria-pressed="true"]{background:#fff;color:#111}
 #cards small{display:block;color:#aaa}
@@ -338,11 +340,17 @@ body{padding-bottom:210px}
 </section>
 <section class="page" id="news" hidden>
   <h2>お知らせ</h2>
+  <div class="chips" id="newstabs"><button type="button" data-news="me" aria-pressed="true">あなたへ</button><button type="button" data-news="ops" aria-pressed="false">運営から</button></div>
+  <div id="news-me">
   <div id="newsextra"></div>
   <div id="feedback"></div>
+  <p class="empty">まだありません</p>
+  </div>
+  <div id="news-ops" hidden>
   <div class="box"><b>曲の削除とタグについて（12月28日）</b><p>・誤って削除しないように、曲の削除は運営が行うようになりました。消したいときはお問い合わせください</p><p>・投稿したあとでも、曲にタグを付けられるようになりました</p></div>
   <div class="box"><b>Porolyを更新しました（12月28日）</b><p>・ぽろりに返信できるように</p><p>・フォロー中の人の新曲がお知らせに</p><p>・再生リストの並べ替えができるように</p><p>・5か国語に対応</p><p>・曲の画像が白く光ります</p><p>・画像をタップすると歌詞が見られます</p><p>※公式アカウントのフォローは外せなくなりました</p></div>
   <div class="box"><b>Porolyができました</b>曲の再生、投稿、コメント、ぽろりが使えます。</div>
+  </div>
 </section>
 <section class="page" id="edit" hidden></section>
 <section class="page" id="artist" hidden>
@@ -808,11 +816,19 @@ const show = id => {
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => show(b.dataset.page); });
 $('q').oninput = filter;
 $('bell').onclick = () => show('news');
+// お知らせは「あなたへ」と「運営から」に分ける
+function newsTab(name) {
+  document.querySelectorAll('#newstabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.news === name));
+  $('news-me').hidden = name !== 'me';
+  $('news-ops').hidden = name !== 'ops';
+}
+document.querySelectorAll('#newstabs button').forEach(b => b.onclick = () => newsTab(b.dataset.news));
 // 新しい更新のお知らせは、開くまで●を付ける
 const NEWS = '2026-12-28-2';
 try {
   if (localStorage.getItem('poroly-news') !== NEWS) {
     $('bell').textContent = 'お知らせ●';
+    newsTab('ops');
     $('bell').addEventListener('click', () => { localStorage.setItem('poroly-news', NEWS); $('bell').textContent = 'お知らせ'; });
   }
 } catch (e) {}
