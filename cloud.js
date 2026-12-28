@@ -1190,11 +1190,11 @@
       await feedbackNotice();
       b.textContent = '✓ 更新しました';
     } catch (e) {
-      b.textContent = '↻ 更新';
+      b.textContent = '↻ 新着曲を更新';
       throw e;
     } finally {
       b.disabled = false;
-      setTimeout(() => { if (!b.disabled) b.textContent = '↻ 更新'; }, 2000);
+      setTimeout(() => { if (!b.disabled) b.textContent = '↻ 新着曲を更新'; }, 2000);
     }
   });
 
