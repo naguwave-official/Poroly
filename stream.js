@@ -177,7 +177,7 @@ const Stream = (() => {
     if (g && g !== shown && g.start > shown.start) {
       shown = g;
       const i = songs.findIndex(x => key(x) === key(g.s));
-      if (i >= 0) { cur = i; showSong(); }
+      if (i >= 0) { cur = i; showSong(); if (shuffled() && !audio.loop) countOmakase(); }
     }
     if ('mediaSession' in navigator && navigator.mediaSession.setPositionState && dur() > 0) {
       try { navigator.mediaSession.setPositionState({ duration: dur(), position: Math.min(pos(), dur()) }); } catch { }

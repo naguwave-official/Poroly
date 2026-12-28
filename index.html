@@ -793,7 +793,14 @@ function showSong() {
   [...$('list').querySelectorAll('button')].forEach((b, n) => b.setAttribute('aria-current', n === cur));
   prefetch();
 }
+// おまかせで選ばれて流れた曲を数える（誰が聴いたかは送らない）
+function countOmakase() { if (window.omakasePlayed && songs[cur] && songs[cur].id) window.omakasePlayed(songs[cur].id); }
 function step(d) {
+  const counted = d > 0 && shuffled() && !audio.loop;
+  stepTo(d);
+  if (counted) countOmakase();
+}
+function stepTo(d) {
   if (!order().length) return;
   const staged = d > 0 && Stream.staged();
   if (staged) return play(songs.findIndex(x => key(x) === key(staged)));
@@ -887,6 +894,7 @@ $('omakase').onclick = () => {
   $('rand').setAttribute('aria-pressed', 'true');
   // 大きい画面は開かない。聴きながら見て回れて、見たいときは下のバーをタップする
   play(Math.floor(Math.random() * songs.length));
+  countOmakase();
 };
 
 audio.onended = () => {

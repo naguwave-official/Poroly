@@ -13,6 +13,7 @@
   privacy.querySelector('div').replaceChildren(
     el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。公式のフォローは外せません。ほかのフォローはいつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろりとその返信（ほかの利用者に公開されます）、曲への応援（作者には応援があったことだけが伝わり、誰からかは伝わりません）。ぽろり・返信・コメントへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', 'Porolyを支えてくれる人を知って大切に育てていくために、公式のプロフィールを見ると、ニックネームと見た日時が運営にだけ伝わります。'),
+    el('p', 'おまかせ再生で流れた曲は、誰が聴いたか分からない形で回数だけを数えます。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -954,6 +955,29 @@
     document.addEventListener('visibilitychange', mark);
   }
 
+  // ---- おまかせ再生の傾向（公式アカウントだけが見られる） ----
+  // 曲ごと・日ごとの回数だけを送る。公式で聴いたぶんは数えない
+  window.omakasePlayed = song => { if (user && !admin) db.rpc('count_omakase', { song }).then(() => { }, () => { }); };
+  async function omakaseBox() {
+    const { data, error } = await db.rpc('omakase_stats');
+    if (error) return box('【管理】おまかせ再生', el('p', '読みこめませんでした', 'empty'));
+    // 日本時間の日付で区切る
+    const since = days => new Date(Date.now() + 9 * 3600e3 - (days - 1) * 864e5).toISOString().slice(0, 10);
+    const sum = rows => rows.reduce((n, r) => n + Number(r.plays), 0);
+    const total = sum(data);
+    const share = (title, name) => {
+      const groups = new Map();
+      data.forEach(r => groups.set(name(r), (groups.get(name(r)) || 0) + Number(r.plays)));
+      const d = el('details');
+      d.append(el('summary', title), ...[...groups].sort((a, b) => b[1] - a[1]).map(([label, n]) => el('p', label + '：' + n + '回（' + Math.round(n / total * 100) + '%）')));
+      return d;
+    };
+    return box('【管理】おまかせ再生',
+      el('p', '今日 ' + sum(data.filter(r => r.day >= since(1))) + '回 ／ 7日間 ' + sum(data.filter(r => r.day >= since(7))) + '回 ／ 30日間 ' + total + '回'),
+      ...(total ? [share('曲ごとの配分（30日間）', r => r.title + ' ／ ' + r.artist), share('アーティストごとの配分（30日間）', r => r.artist), share('日ごとの回数', r => r.day.slice(5).replace('-', '/'))]
+        : [el('p', 'まだ記録がありません', 'empty')]));
+  }
+
   async function adminBox() {
     const artists = await must(db.from('artists').select('*').order('created_at'));
     const reports = await must(db.from('reports').select('*, songs(title, artist, hidden)').eq('done', false).order('created_at'));
@@ -1253,7 +1277,7 @@
     const edit = button('プロフィールを編集', editScreen), view = button('自分のページを見る', () => showArtist(me.name, me));
     nodes[0].insertBefore(edit, nodes[0].lastChild);
     nodes[0].insertBefore(view, nodes[0].lastChild);
-    if (admin) nodes.push(await adminBox());
+    if (admin) nodes.push(await adminBox(), await omakaseBox());
     nodes.push(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))));
     nodes.push(followBox());
     nodes.push(artistBox());
