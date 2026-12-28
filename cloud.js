@@ -251,6 +251,17 @@
     alert(error ? 'この曲はもう通報しています。' : '通報しました。管理人が確認します。');
   });
 
+  // 公式だけ：再生画面から、どのアーティストの曲でも削除できる
+  $('admindel').onclick = run(async () => {
+    const s = songs[cur];
+    if (!admin || !confirm('「' + s.name + '」を削除しますか？')) return;
+    const row = await must(db.from('songs').select('path, art').eq('id', s.id).single());
+    await must(db.from('songs').delete().eq('id', s.id));
+    await db.storage.from('songs').remove([row.path]);
+    if (row.art) await db.storage.from('pages').remove([row.art]);
+    location.reload();
+  });
+
   // ---- ぽろり（曲を1つそえた140文字まで。新しい順。数は出さない） ----
   let likes = [], poroReplies = [];
   const replyLikes = [], commentLikes = [];
@@ -1504,6 +1515,7 @@
     const { data: now } = await db.auth.getSession();
     remember(now.session, profile.name);
     admin = await must(db.rpc('is_admin'));
+    document.body.classList.toggle('admin', !!admin);
     watchOnline();
     await sync();
     await refresh();
