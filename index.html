@@ -340,6 +340,7 @@ body{padding-bottom:210px}
   <h2>お知らせ</h2>
   <div id="newsextra"></div>
   <div id="feedback"></div>
+  <div class="box"><b>曲の削除とタグについて（12月28日）</b><p>・誤って削除しないように、曲の削除は運営が行うようになりました。消したいときはお問い合わせください</p><p>・投稿したあとでも、曲にタグを付けられるようになりました</p></div>
   <div class="box"><b>Porolyを更新しました（12月28日）</b><p>・ぽろりに返信できるように</p><p>・フォロー中の人の新曲がお知らせに</p><p>・再生リストの並べ替えができるように</p><p>・5か国語に対応</p><p>・曲の画像が白く光ります</p><p>・画像をタップすると歌詞が見られます</p><p>※公式アカウントのフォローは外せなくなりました</p></div>
   <div class="box"><b>Porolyができました</b>曲の再生、投稿、コメント、ぽろりが使えます。</div>
 </section>
@@ -808,7 +809,7 @@ document.querySelectorAll('nav button').forEach(b => { b.onclick = () => show(b.
 $('q').oninput = filter;
 $('bell').onclick = () => show('news');
 // 新しい更新のお知らせは、開くまで●を付ける
-const NEWS = '2026-12-28';
+const NEWS = '2026-12-28-2';
 try {
   if (localStorage.getItem('poroly-news') !== NEWS) {
     $('bell').textContent = 'お知らせ●';
