@@ -172,7 +172,7 @@
     if (info.official && follows.includes(info.user_id)) b.disabled = true;
     return b;
   };
-  let openFollow = null, openSettings = false;
+  let openFollow = 'following';
   function followBox() {
     const pages = window.PAGES || [];
     // X のように、アイコン・名前・ひとこと・フォローボタンを縦に並べる
@@ -194,27 +194,32 @@
       return line;
     };
     const following = follows.map(id => pages.find(p => p.user_id === id && p.artist)).filter(Boolean);
-    // 「フォロー」「フォロワー」を横に並べて、押したほうの一覧を下に開く（人数は出さない）
-    const wrap = el('div', '', 'fol'), tabs = el('div', '', 'foltabs'), list = el('div');
+    // マイページの「フォロー」「フォロワー」を押すと、一覧のページに移る（人数は出さない）
     const items = [['following', 'フォロー', () => following.map(p => row(p.user_id, p.name))]];
     if (canPage()) items.push(['followers', 'フォロワー', () => followers.map(f => row(f.user_id, f.name))]);
-    const draw = () => {
-      tabs.querySelectorAll('button').forEach(x => x.setAttribute('aria-expanded', x.dataset.fol === openFollow));
-      const item = items.find(x => x[0] === openFollow);
-      if (!item) return list.replaceChildren();
-      const rows = item[2]();
-      list.replaceChildren(el('p', 'あなただけに見えます', 'empty'), ...(rows.length ? rows : [el('p', 'まだいません', 'empty')]));
+    if (!items.some(x => x[0] === openFollow)) openFollow = 'following';
+    const tabs = (cls, go) => {
+      const bar = el('div', '', cls);
+      items.forEach(([key, label]) => {
+        const t = el('button', label);
+        t.type = 'button';
+        t.dataset.fol = key;
+        t.onclick = () => go(key);
+        bar.append(t);
+      });
+      return bar;
     };
-    items.forEach(([key, label]) => {
-      const t = el('button', label);
-      t.type = 'button';
-      t.dataset.fol = key;
-      t.onclick = () => { openFollow = openFollow === key ? null : key; draw(); };
-      tabs.append(t);
-    });
-    wrap.append(tabs, list);
-    draw();
-    return wrap;
+    const top = tabs('foltabs', key => { draw(key); show('follows'); });
+    const list = el('div'), bar = tabs('foltabs', key => draw(key));
+    function draw(key) {
+      openFollow = key;
+      bar.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.dataset.fol === key));
+      const rows = items.find(x => x[0] === key)[2]();
+      list.replaceChildren(el('p', 'あなただけに見えます', 'empty'), ...(rows.length ? rows : [el('p', 'まだいません', 'empty')]));
+    }
+    $('followsbody').replaceChildren(bar, list);
+    draw(openFollow);
+    return top;
   }
 
   // ---- 曲 ----
@@ -1315,12 +1320,9 @@
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
       await logout();
     }, 'del');
-    // めったに使わない操作は「設定」の中にしまう
-    const settings = el('details', '', 'settings');
-    settings.open = openSettings;
-    settings.ontoggle = () => { openSettings = settings.open; };
-    settings.append(el('summary', '⚙ 設定'), box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))), button('ログアウト', logout), leave);
-    nodes.splice(1, 0, settings);
+    // めったに使わない操作は「設定」のページにまとめる
+    $('settingsbody').replaceChildren(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))), button('ログアウト', logout), leave);
+    nodes.splice(1, 0, button('⚙ 設定', () => show('settings'), 'opensettings'));
     account.replaceChildren(...nodes);
   }
 
