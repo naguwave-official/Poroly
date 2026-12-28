@@ -453,7 +453,10 @@
       name.onclick = () => showArtist(page.name, page);
     }
     who.append(whoIs(name, page), el('span', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
-    card.append(el('p', '❝ ぽろり', 'got'), who, el('p', p.body, 'body'));
+    // 公式のぽろりは、ひと目でわかる見た目にする
+    const official = !!(page && page.official);
+    if (official) card.classList.add('official');
+    card.append(el('p', official ? '公式からのぽろり' : '❝ ぽろり', 'got'), who, el('p', p.body, 'body'));
     if (s) {
       const chip = el('button', '', 'song');
       chip.append(artImg(s, true), el('span', '▶ ' + s.name + (s.artist ? ' ／ ' + s.artist : '')));
