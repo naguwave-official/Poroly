@@ -47,6 +47,24 @@
     if (b) b.disabled = false;
   };
   const button = (text, fn, cls) => { const b = el('button', text, cls); b.onclick = run(fn); return b; };
+  // 管理者用：この端末に、申請・通報の通知を届ける
+  function pushBox() {
+    const note = el('p', '', 'note');
+    const on = button('この端末で通知を受け取る', async () => {
+      if (!('serviceWorker' in navigator) || !window.PushManager) throw new Error('このブラウザは通知に対応していません');
+      if (await Notification.requestPermission() !== 'granted') throw new Error('通知が許可されていません。ブラウザの設定から許可してください');
+      const res = await fetch(POROLY.url + '/functions/v1/notify-admin');
+      if (!res.ok) throw new Error('通知の準備に失敗しました');
+      const { publicKey } = await res.json();
+      await navigator.serviceWorker.register('sw.js');
+      const reg = await navigator.serviceWorker.ready;
+      const bytes = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+      await must(db.from('admin_push').upsert({ endpoint: sub.endpoint }, { onConflict: 'endpoint', ignoreDuplicates: true }));
+      note.textContent = 'この端末の通知はオンです';
+    });
+    return box('【管理】スマホへの通知', on, note);
+  }
   const input = (label, attrs) => {
     const wrap = el('label', label), i = document.createElement(attrs.rows ? 'textarea' : 'input');
     Object.assign(i, attrs);
@@ -930,6 +948,7 @@
     $('bell').dataset.waiting = open ? '1' : '';
     const wrap = el('div');
     wrap.append(
+      pushBox(),
       box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
       box('【管理】通報 ' + reports.length + '件', ...reported),
       box('【管理】ぽろりの通報 ' + poroReports.length + '件', ...poroReported),
