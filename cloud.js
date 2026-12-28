@@ -257,22 +257,43 @@
   function pageBox() {
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
     const [b, bio] = input('紹介文（500文字まで）', { rows: 4, maxLength: 500 });
-    const [y, links] = input('リンク（1行に1つ、8個まで。名前を付けるなら、URLの後ろにスペースを空けて書く）', { rows: 4, maxLength: 2800, placeholder: 'https://lit.link/... Official Site' });
+    const y = el('div'), rows = [];
+    const add = el('button', '＋ リンクを追加');
+    const addRow = item => {
+      if (rows.length >= 8) return;
+      const data = item ? parseLink(item) : { url: '', name: '', icon: '' };
+      const [u, url] = input('URL', { type: 'url', maxLength: 300, placeholder: 'https://...', value: data.url });
+      const [n, name] = input('表示する名前（なくてもOK）', { maxLength: 40, value: data.name });
+      const pick = el('label', 'アイコン'), icon = el('select'), sample = el('i', '', 'linkrow');
+      icon.append(new Option('おまかせ', ''), ...Object.entries(ICONS).map(([k, v]) => new Option(v[0], k)));
+      icon.value = data.icon;
+      const show = () => { sample.innerHTML = '<i>' + iconSvg(icon.value || parseLink(url.value || 'https://x.invalid').shown) + '</i>'; };
+      icon.onchange = url.onchange = show;
+      show();
+      pick.append(icon);
+      const row = el('div', '', 'linkedit');
+      row.append(u, n, pick, sample);
+      y.insertBefore(row, add);
+      rows.push({ url, name, icon });
+      add.hidden = rows.length >= 8;
+    };
+    add.onclick = () => addRow();
+    y.append(el('p', 'リンク（8個まで。URLを空にすると消えます）'), add);
+    const saved = page ? page.links || [] : [];
+    (saved.length ? saved : ['']).forEach(addRow);
     bio.value = page ? page.bio : '';
-    links.value = page ? (page.links || []).join('\n') : '';
     const [a, icon] = input('アイコン画像（丸く表示されます）', { type: 'file', accept: 'image/*' });
     const [hd, banner] = input('ヘッダー画像（横長）', { type: 'file', accept: 'image/*' });
     const form = el('form'), ok = el('button', '保存する', 'big');
     ok.type = 'submit';
     form.append(a, ...(canPage() ? [hd] : []), b, ...(canPage() ? [y] : []), ok);
     form.onsubmit = run(async () => {
-      const list = (canPage() ? links.value.split('\n') : []).map(line => {
-        const url = (line.match(/https?:\/\/[^\s　]+/) || [''])[0];
-        const name = line.replace(url, '').trim().slice(0, 40);
-        return url ? (name ? url + ' ' + name : url) : line.trim();
+      const list = (canPage() ? rows : []).map(r => {
+        const url = r.url.value.trim(), name = r.name.value.trim().replace(/\s+/g, ' '), extra = r.icon.value ? r.icon.value + '|' + name : name;
+        return url ? (extra ? url + ' ' + extra : url) : '';
       }).filter(Boolean);
+      if (list.some(u => !/^https?:\/\/\S+( .{1,60})?$/.test(u) || u.split(' ')[0].length > 300)) { alert('リンクは https:// で始まるURLを入れてください。'); return; }
       if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
-      if (list.length > 8 || list.some(u => !/^https?:\/\/\S+( .{1,40})?$/.test(u) || u.split(' ')[0].length > 300)) { alert('リンクは https:// で始まるものを、1行に1つ、8個まで入れてください。'); return; }
       const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
       if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
       if (canPage() && banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
