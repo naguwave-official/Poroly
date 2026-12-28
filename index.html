@@ -425,6 +425,7 @@ body{padding-bottom:210px}
 <script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="songs.js"></script>
+<script src="stream.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -643,6 +644,7 @@ function listBar(found) {
     looping = !looping;
     try { localStorage.setItem('poroly-loop', looping ? 'on' : 'off'); } catch (e) {}
     document.querySelectorAll('.looptoggle').forEach(b => b.setAttribute('aria-pressed', looping));
+    Stream.restage();
   };
   bar.append(loop, all);
   return bar;
@@ -746,6 +748,7 @@ function pick(d) {
   return list[to];
 }
 function prefetch() {
+  if (Stream.active()) { upNext = null; return; }
   const s = songs[pick(1)];
   upNext = s ? { s, from: songs[cur], queue, shuffle: shuffled() } : null;
   if (!s || s === songs[cur] || s.loading || s.url.startsWith('blob:')) return;
@@ -757,8 +760,10 @@ function prefetch() {
     .finally(() => { s.loading = false; });
 }
 // 音量は一切さわらない（画面を消して聴いているときに、無音のまま再生が進むのを避ける）
-function load(url) {
-  audio.src = url;
+function load(s) {
+  if (Stream.usable(s)) return Stream.start(s);
+  Stream.stop();
+  audio.src = s.url;
   audio.play().catch(e => {
     // 次の曲に切り替えたときの中断は、そのままでいい
     if (e.name !== 'AbortError') $('now').textContent = '再生ボタンを押してください';
@@ -767,8 +772,12 @@ function load(url) {
 function play(i) {
   if (!songs.length) return;
   cur = (i + songs.length) % songs.length;
+  load(songs[cur]);
+  showSong();
+}
+// 今の曲（songs[cur]）を画面に出す
+function showSong() {
   const s = songs[cur];
-  load(s.url);
   $('now').textContent = s.name;
   $('title').textContent = (s.warning ? '⚠ ' : '') + s.name;
   $('miniart').replaceChildren(artImg(s, true));
@@ -785,6 +794,8 @@ function play(i) {
 }
 function step(d) {
   if (!order().length) return;
+  const staged = d > 0 && Stream.staged();
+  if (staged) return play(songs.findIndex(x => key(x) === key(staged)));
   const n = upNext;
   const ready = d > 0 && n && n.from === songs[cur] && n.queue === queue && n.shuffle === shuffled() && songs.includes(n.s);
   play(ready ? songs.indexOf(n.s) : pick(d));
@@ -881,30 +892,40 @@ audio.onended = () => {
   if (!looping && queue && !shuffled() && songs[cur] === queue[queue.length - 1]) return;
   next();
 };
-audio.onerror = () => { $('title').textContent = $('now').textContent = 'この曲は再生できません。MP3かM4Aで試してください'; };
+audio.onerror = () => {
+  if (Stream.active()) return Stream.fail(audio.error);
+ $('title').textContent = $('now').textContent = 'この曲は再生できません。MP3かM4Aで試してください'; };
 $('next').onclick = next;
 $('prev').onclick = prev;
 $('one').onclick = e => {
   audio.loop = !audio.loop;
   e.currentTarget.setAttribute('aria-pressed', audio.loop);
+  Stream.restage();
 };
-$('rand').onclick = e => e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
+$('rand').onclick = e => {
+  e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
+  Stream.restage();
+};
 const time = t => isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '0:00';
+const songPos = () => Stream.active() ? Stream.pos() : audio.currentTime;
+const songDur = () => Stream.active() ? Stream.dur() : audio.duration;
+const seekTo = ratio => { if (songDur()) { if (Stream.active()) Stream.seek(ratio * songDur()); else audio.currentTime = ratio * songDur(); } };
 const progress = () => {
   if (cur >= 0 && songs[cur]) {
-    $('miniseek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
-    $('minisub').textContent = [songs[cur].artist, time(audio.currentTime) + ' / ' + time(audio.duration)].filter(Boolean).join('　');
+    $('miniseek').value = songDur() ? songPos() / songDur() * 1000 : 0;
+    $('minisub').textContent = [songs[cur].artist, time(songPos()) + ' / ' + time(songDur())].filter(Boolean).join('　');
   }
-  $('pos').textContent = time(audio.currentTime);
-  $('dur').textContent = time(audio.duration);
-  $('seek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
+  $('pos').textContent = time(songPos());
+  $('dur').textContent = time(songDur());
+  $('seek').value = songDur() ? songPos() / songDur() * 1000 : 0;
 };
-audio.ontimeupdate = audio.onloadedmetadata = progress;
-$('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
+audio.ontimeupdate = () => { if (Stream.active()) Stream.tick(); progress(); };
+audio.onloadedmetadata = progress;
+$('seek').oninput = e => seekTo(e.target.value / 1000);
 const icon = () => ['icon', 'miniicon'].forEach(id => $(id).setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'));
 $('minitoggle').onclick = () => $('toggle').click();
 $('mininext').onclick = () => $('next').click();
-$('miniseek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
+$('miniseek').oninput = e => seekTo(e.target.value / 1000);
 audio.onplay = audio.onpause = icon;
 $('toggle').onclick = () => { if (cur < 0) play(0); else if (audio.paused) audio.play(); else audio.pause(); };
 $('now').onclick = () => { if (cur >= 0) $('player').hidden = false; };

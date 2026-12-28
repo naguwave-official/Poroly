@@ -1438,6 +1438,7 @@
     const { data: now } = await db.auth.getSession();
     remember(now.session, profile.name);
     admin = await must(db.rpc('is_admin'));
+    window.GAPLESS = admin; // 曲をつなげて流す試しは、公式アカウントだけ
     watchOnline();
     await sync();
     await refresh();
