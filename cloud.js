@@ -860,6 +860,30 @@
     return wrap;
   }
 
+  // ---- 今オンラインの人数（運営アカウントにだけ表示） ----
+  // 端末ごとのランダムな番号だけを送る。名前やアカウントは送らない
+  const onlineCount = el('p', '数えています…');
+  let presence;
+  function watchOnline() {
+    if (presence) return;
+    let id;
+    try { id = localStorage.getItem('poroly-presence'); } catch { }
+    if (!id) {
+      id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      try { localStorage.setItem('poroly-presence', id); } catch { }
+    }
+    presence = db.channel('online', { config: { presence: { key: id } } });
+    // 運営は数を見るだけで、自分は数に入れない
+    if (admin) presence.on('presence', { event: 'sync' }, () => { onlineCount.textContent = Object.keys(presence.presenceState()).length + '人'; });
+    // 画面を開いている間だけ数に入る
+    const mark = () => { if (!admin) document.hidden ? presence.untrack() : presence.track({}); };
+    presence.subscribe(status => {
+      if (status === 'SUBSCRIBED') mark();
+      else if (admin) onlineCount.textContent = 'つながっていません';
+    });
+    document.addEventListener('visibilitychange', mark);
+  }
+
   async function adminBox() {
     const artists = await must(db.from('artists').select('*').order('created_at'));
     const reports = await must(db.from('reports').select('*, songs(title, artist, hidden)').eq('done', false).order('created_at'));
@@ -939,6 +963,7 @@
     const wrap = el('div');
     wrap.append(
       pushBox(),
+      box('【管理】今オンライン', onlineCount),
       box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
       box('【管理】通報 ' + reports.length + '件', ...reported),
       box('【管理】ぽろりの通報 ' + poroReports.length + '件', ...poroReported),
@@ -1340,6 +1365,7 @@
     const { data: now } = await db.auth.getSession();
     remember(now.session, profile.name);
     admin = await must(db.rpc('is_admin'));
+    watchOnline();
     await sync();
     await refresh();
     gate.hidden = true;
