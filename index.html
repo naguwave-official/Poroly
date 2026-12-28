@@ -220,6 +220,8 @@ body{padding-bottom:210px}
 .quote img{width:56px;height:56px;border-radius:8px;object-fit:cover}
 .quote span{min-width:0;overflow-wrap:anywhere}
 .quote small{display:block;color:#aaa}
+#update { position: fixed; z-index: 1000; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #222; color: #fff; font-size: 13px; box-shadow: 0 6px 20px #0005; }
+#update button { flex: none; border: 0; border-radius: 999px; padding: 8px 14px; background: #fff; color: #222; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -781,6 +783,35 @@ if ('mediaSession' in navigator) {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="cloud.js">
+</script>
+<script>
+// アプリが新しくなったら知らせる（曲が止まらないように、再読み込みは本人がボタンで）
+(() => {
+  const files = [location.pathname, 'cloud.js', 'songs.js', 'config.js'];
+  const read = cache => Promise.all(files.map(f => fetch(f, { cache }).then(r => { if (!r.ok) throw 0; return r.text(); })));
+  let first = read('force-cache'), last = 0, shown = false;
+  first.catch(() => { });
+  const check = async () => {
+    if (shown || document.hidden || Date.now() - last < 60000) return;
+    last = Date.now();
+    try {
+      const [a, b] = [await first, await read('no-cache')];
+      if (a.every((t, i) => t === b[i])) return;
+    } catch { first = read('force-cache'); first.catch(() => { }); return; }
+    shown = true;
+    const bar = document.createElement('div'), go = document.createElement('button');
+    bar.id = 'update';
+    bar.setAttribute('role', 'status');
+    bar.textContent = '更新がありました。再読み込みしてください';
+    go.textContent = '再読み込み';
+    go.onclick = () => location.reload();
+    bar.append(go);
+    document.body.append(bar);
+  };
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60000);
+  setTimeout(check, 5000);
+})();
 </script>
 </body>
 </html>
