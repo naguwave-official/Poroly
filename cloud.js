@@ -387,6 +387,8 @@
 
   // ---- プロフィールの編集画面 ----
   function editScreen() {
+    // 画面の部品が古いままのときは、読み込み直す
+    if (!$('edit')) { alert('アプリが新しくなりました。読み込み直すので、もう一度押してください。'); location.reload(); return; }
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
     const info = page || { name: profile.name, avatar: '', header: '' };
     // 画像は、タップして選ぶとその場で見た目が変わる
