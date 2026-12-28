@@ -614,7 +614,7 @@ function songRows(box, names, empty) {
   found.forEach(s => {
     const b = el('button', '', 'row song');
     b.append(artImg(s, true), el('span', s.name));
-    b.onclick = () => { queue = found; play(songs.indexOf(s)); $('player').hidden = false; };
+    b.onclick = () => { queue = found; play(songs.indexOf(s)); };
     box.append(b);
   });
 }
@@ -782,13 +782,13 @@ function render() {
     art.append(artImg(s, true));
     b.append(art, s.name);
     if (s.artist) b.append(el('small', s.artist));
-    b.onclick = () => { queue = null; play(i); $('player').hidden = false; };
+    b.onclick = () => { queue = null; play(i); };
     return b;
   }));
   $('list').replaceChildren(...songs.map((s, i) => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.textContent = s.name;
-    b.onclick = () => { queue = null; play(i); $('player').hidden = false; };
+    b.onclick = () => { queue = null; play(i); };
     li.append(b);
     return li;
   }));
