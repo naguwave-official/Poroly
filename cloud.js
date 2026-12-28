@@ -290,7 +290,12 @@
 
   function uploadBox() {
     const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
-    const [p, picture] = input('曲の画像（なくてもOK。正方形に切り抜きます）', { type: 'file', accept: 'image/*' });
+    const [p, picture] = input('曲の画像（なくてもOK。好きな形に切り取れます）', { type: 'file', accept: 'image/*' });
+    const thumb = el('img', '', 'thumb');
+    thumb.alt = '';
+    thumb.hidden = true;
+    p.append(thumb);
+    cropOnPick(picture, 0, 1000, blob => { thumb.src = URL.createObjectURL(blob); thumb.hidden = false; });
     const [t, title] = input('曲名', { maxLength: 60, required: true });
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
@@ -318,7 +323,7 @@
         const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
         await must(db.storage.from('songs').upload(path, data, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
         let art = '';
-        try { if (picture.files[0]) art = await putImage('art', picture.files[0], 800, 800); }
+        try { if (picture.blob) art = await putImage('art', picture.blob); }
         catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
           art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
@@ -343,9 +348,8 @@
     const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
       const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
-      pic.onchange = run(async () => {
-        if (!pic.files[0]) return;
-        const art = await putImage('art', pic.files[0], 800, 800);
+      cropOnPick(pic, 0, 1000, async blob => {
+        const art = await putImage('art', blob);
         const old = s.art;
         await must(db.from('songs').update({ art }).eq('id', s.id));
         if (old) await db.storage.from('pages').remove([old]);
@@ -417,18 +421,89 @@
   // ---- みんなに見えるページ（紹介文とリンク） ----
   const canPage = () => admin || (artist && artist.status === 'approved');
   // 写真は端末で切り抜いて小さくしてから送る（撮影場所などの情報も消える）
-  async function shrink(file, w, h) {
-    const img = await createImageBitmap(file);
-    const c = el('canvas');
-    c.width = w;
-    c.height = h;
-    const r = Math.max(w / img.width, h / img.height);
-    c.getContext('2d').drawImage(img, (w - img.width * r) / 2, (h - img.height * r) / 2, img.width * r, img.height * r);
-    return new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('画像を読みこめません')), 'image/jpeg', .85));
+  // aspect が 0 なら自由な形。やめたときは null を返す
+  function crop(file, aspect, max) {
+    return new Promise((ok, ng) => {
+      const src = URL.createObjectURL(file), img = el('img');
+      const over = el('div', '', 'crop'), stage = el('div', '', 'cropstage'), area = el('div', '', 'croparea'), sel = el('div', '', 'cropsel');
+      ['nw', 'ne', 'sw', 'se'].forEach(c => { const h = el('i', '', c); h.dataset.c = c; sel.append(h); });
+      let r = null, start = null;
+      const close = () => { over.remove(); URL.revokeObjectURL(src); };
+      const draw = () => Object.assign(sel.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      img.onload = () => {
+        const W = img.clientWidth, H = img.clientHeight;
+        let w = W, h = H;
+        if (aspect) { h = W / aspect; if (h > H) { h = H; w = H * aspect; } else w = W; }
+        r = { x: (W - w) / 2, y: (H - h) / 2, w, h };
+        draw();
+      };
+      img.onerror = () => { close(); ng(new Error('画像を読みこめません')); };
+      sel.onpointerdown = e => {
+        e.preventDefault();
+        sel.setPointerCapture(e.pointerId);
+        start = { x: e.clientX, y: e.clientY, r: { ...r }, c: e.target.dataset.c };
+      };
+      sel.onpointerup = sel.onpointercancel = () => { start = null; };
+      sel.onpointermove = e => {
+        if (!start) return;
+        const W = img.clientWidth, H = img.clientHeight, s = start.r, c = start.c;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!c) {
+          r.x = clamp(s.x + dx, 0, W - s.w);
+          r.y = clamp(s.y + dy, 0, H - s.h);
+          return draw();
+        }
+        // 角を動かすときは、反対の角を固定する
+        const left = c.includes('w'), top = c.includes('n');
+        const ax = left ? s.x + s.w : s.x, ay = top ? s.y + s.h : s.y;
+        const maxW = left ? ax : W - ax, maxH = top ? ay : H - ay;
+        let w = clamp(s.w + (left ? -dx : dx), Math.min(64, maxW), maxW);
+        let h = clamp(s.h + (top ? -dy : dy), Math.min(64, maxH), maxH);
+        if (aspect) { h = w / aspect; if (h > maxH) { h = maxH; w = h * aspect; } }
+        r = { x: left ? ax - w : ax, y: top ? ay - h : ay, w, h };
+        draw();
+      };
+      const cancel = el('button', 'やめる'), done = el('button', 'これにする');
+      cancel.onclick = () => { close(); ok(null); };
+      done.onclick = () => {
+        if (!r) return;
+        const k = img.naturalWidth / img.clientWidth, sw = r.w * k, sh = r.h * k;
+        const scale = Math.min(1, max / Math.max(sw, sh)), c = el('canvas');
+        c.width = Math.max(1, Math.round(sw * scale));
+        c.height = Math.max(1, Math.round(sh * scale));
+        c.getContext('2d').drawImage(img, r.x * k, r.y * k, sw, sh, 0, 0, c.width, c.height);
+        const save = quality => c.toBlob(b => {
+          if (b && b.size > 1000000 && quality > .5) return save(quality - .15);
+          close();
+          b ? ok(b) : ng(new Error('画像を読みこめません'));
+        }, 'image/jpeg', quality);
+        save(.85);
+      };
+      const bar = el('div', '', 'cropbar');
+      bar.append(cancel, done);
+      area.append(img, sel);
+      stage.append(area);
+      over.append(el('p', '枠を指で動かせます。角を引っぱると大きさが変わります'), stage, bar);
+      document.body.append(over);
+      img.src = src;
+    });
   }
-  async function putImage(kind, file, w, h) {
+  // ファイルを選んだら切り抜き画面を出して、結果を input.blob に入れる
+  function cropOnPick(field, aspect, max, after) {
+    field.onchange = run(async () => {
+      field.blob = null;
+      if (!field.files[0]) return;
+      const blob = await crop(field.files[0], aspect, max);
+      field.value = '';
+      if (!blob) return;
+      field.blob = blob;
+      await after(blob);
+    });
+  }
+  async function putImage(kind, blob) {
     const path = user.id + '/' + kind + '-' + Date.now() + '.jpg';
-    await must(db.storage.from('pages').upload(path, await shrink(file, w, h), { contentType: 'image/jpeg' }));
+    await must(db.storage.from('pages').upload(path, blob, { contentType: 'image/jpeg' }));
     return path;
   }
 
@@ -438,42 +513,35 @@
     if (!$('edit')) { alert('アプリが新しくなりました。読み込み直すので、もう一度押してください。'); location.reload(); return; }
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
     const info = page || { name: profile.name, avatar: '', header: '' };
-    // 画像は、タップして選ぶとその場で見た目が変わる
-    const chooser = (target, cls) => {
+    // 画像は、タップして選んで切り抜くと、その場で見た目が変わる
+    const chooser = cls => {
       const wrap = el('label', '', 'tapimg ' + cls), file = el('input', '', 'hide');
       file.type = 'file';
       file.accept = 'image/*';
-      file.onchange = () => {
-        if (!file.files[0]) return;
-        const img = el('img');
-        img.alt = '';
-        img.src = URL.createObjectURL(file.files[0]);
-        target.querySelectorAll('img, svg').forEach(n => n.remove());
-        target.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = ''; });
-        target.prepend(img);
-      };
       wrap.append(file);
       return [wrap, file];
     };
+    const preview = blob => { const img = el('img'); img.alt = ''; img.src = URL.createObjectURL(blob); return img; };
     const head = el('div', '', 'phead');
     const face = avatar(info, admin, !canPage());
-    const [iconLabel, icon] = chooser(face, '');
+    const [iconLabel, icon] = chooser('');
+    cropOnPick(icon, 1, 400, blob => {
+      face.querySelectorAll('img, svg').forEach(n => n.remove());
+      face.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = ''; });
+      face.prepend(preview(blob));
+    });
     face.append(el('em', '変更'));
     iconLabel.append(face);
-    let banner = { files: [] };
+    let banner = {};
     if (canPage()) {
-      const [headLabel, file] = chooser(null, 'banner');
+      const [headLabel, file] = chooser('banner');
       banner = file;
       if (info.header) headLabel.append(picture(info.header));
       headLabel.append(el('em', 'ヘッダー画像を変更'));
-      file.onchange = () => {
-        if (!file.files[0]) return;
-        const img = el('img');
-        img.alt = '';
-        img.src = URL.createObjectURL(file.files[0]);
+      cropOnPick(file, 3, 1200, blob => {
         headLabel.querySelectorAll('img').forEach(n => n.remove());
-        headLabel.insertBefore(img, headLabel.querySelector('em'));
-      };
+        headLabel.insertBefore(preview(blob), headLabel.querySelector('em'));
+      });
       head.append(headLabel);
     } else iconLabel.style.display = 'block';
     head.append(iconLabel);
@@ -527,8 +595,8 @@
         await must(db.rpc('rename_artist', { new_name: newName }));
       }
       const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
-      if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
-      if (banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
+      if (icon.blob) { row.avatar = await putImage('icon', icon.blob); if (page && page.avatar) old.push(page.avatar); }
+      if (banner.blob) { row.header = await putImage('header', banner.blob); if (page && page.header) old.push(page.header); }
       await must(db.from('pages').upsert(row));
       if (old.length) await db.storage.from('pages').remove(old);
       await refresh();

@@ -103,7 +103,7 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 .chips button{padding:6px 14px;font-size:14px;background:none}
 .chips button[aria-pressed="true"]{background:#fff;color:#111}
 #cards small{display:block;color:#aaa}
-#cards span img.full,#art img.full{width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:1}
+#cards span img.full,#art img.full{width:100%;height:100%;object-fit:contain;border-radius:inherit;opacity:1}
 #art{overflow:hidden}
 .box p{margin:10px 0 0}
 #gate{position:fixed;inset:0;z-index:5;background:#111;overflow-y:auto;padding:calc(32px + env(safe-area-inset-top)) 20px 40px;max-width:480px;margin:0 auto}
@@ -126,6 +126,19 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .form .linkedit{position:relative}
 .form .linkedit .del{position:absolute;right:0;top:10px;margin:0;padding:2px 12px}
 .linkedit summary{padding:8px 0;font-size:13px}
+.crop{position:fixed;inset:0;z-index:1000;background:#000;display:flex;flex-direction:column;gap:12px;padding:16px;box-sizing:border-box;height:100dvh}
+.crop p{margin:0;text-align:center;color:#aaa;font-size:13px}
+.cropstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.croparea{position:relative;overflow:hidden;line-height:0;touch-action:none}
+.croparea img{display:block;max-width:calc(100vw - 32px);max-height:calc(100dvh - 190px)}
+.cropsel{position:absolute;box-sizing:border-box;border:1px solid #fff;box-shadow:0 0 0 9999px #000a;cursor:move;touch-action:none}
+.cropsel i{position:absolute;width:32px;height:32px;border:0 solid #fff}
+.cropsel .nw{left:0;top:0;border-width:4px 0 0 4px}
+.cropsel .ne{right:0;top:0;border-width:4px 4px 0 0}
+.cropsel .sw{left:0;bottom:0;border-width:0 0 4px 4px}
+.cropsel .se{right:0;bottom:0;border-width:0 4px 4px 0}
+.cropbar{display:flex;justify-content:space-between}
+.thumb{display:block;max-width:140px;max-height:140px;margin-top:8px;border-radius:10px}
 .order{display:flex;gap:6px;align-items:flex-start;border-top:1px solid #3a3a3a}
 .order details{flex:1;min-width:0}
 .form .order button,.order button{margin:8px 0 0;padding:6px 12px}
