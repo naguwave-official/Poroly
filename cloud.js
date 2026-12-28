@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。投稿する人はXのID、曲、歌詞。プロフィールに書いた紹介文とYouTubeリンク（ほかの利用者に公開されます）。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -102,6 +102,7 @@
       warning: r.warning, hidden: r.hidden, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
+    window.PAGES = await must(db.from('pages').select('*'));
     cur = songs.findIndex(s => key(s) === playing);
     queue = null;
     render();
@@ -234,13 +235,39 @@
     return wrap;
   }
 
+  // ---- みんなに見えるページ（紹介文とYouTube） ----
+  const canPage = () => admin || (artist && artist.status === 'approved');
+  function pageBox() {
+    const page = (window.PAGES || []).find(p => p.user_id === user.id);
+    const [b, bio] = input('紹介文（500文字まで）', { rows: 4, maxLength: 500 });
+    const [y, youtube] = input('YouTubeのリンク（なくてもOK）', { type: 'url', maxLength: 200, placeholder: 'https://youtube.com/@...' });
+    bio.value = page ? page.bio : '';
+    youtube.value = page ? page.youtube : '';
+    const form = el('form'), ok = el('button', '保存する', 'big');
+    ok.type = 'submit';
+    form.append(b, y, ok);
+    form.onsubmit = run(async () => {
+      const link = youtube.value.trim();
+      if (link && !/^https:\/\/(((www|m|music)\.)?youtube\.com|youtu\.be)\/\S*$/.test(link)) { alert('YouTubeのリンク（https://で始まるもの）を入れてください。'); return; }
+      await must(db.from('pages').upsert({ user_id: user.id, bio: bio.value.trim(), youtube: link }));
+      await refresh();
+      alert('保存しました。');
+    });
+    const nodes = [el('p', 'ここに書いたことは、ほかの人にも見えます。'), form];
+    if (page) nodes.push(button('自分のページを見る', () => showArtist(page.name)));
+    return box('プロフィールを編集', ...nodes);
+  }
+
   async function renderAccount() {
     const nodes = [box(profile.name, button('ログアウト', logout))];
     const title = nodes[0].querySelector('b');
     title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
     title.append(' さん');
+    const mypage = (window.PAGES || []).find(p => p.user_id === user.id);
+    if (mypage) { title.style.cursor = 'pointer'; title.onclick = () => showArtist(mypage.name); }
     if (admin) nodes.push(await adminBox());
     nodes.push(artistBox());
+    if (canPage()) nodes.push(pageBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
