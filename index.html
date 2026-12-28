@@ -164,6 +164,21 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 @keyframes sp-in{to{opacity:1}}
 @keyframes sp-out{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#splash *{animation:none!important}#splash .sp-t,#splash p{opacity:1}#splash path{fill:none}#splash svg{transform:rotate(20deg)}#splash{animation-delay:1s}}
+#mini{border-bottom:1px solid #333}
+#miniseek{position:static;opacity:1;display:block;width:100%;height:18px;margin:0;accent-color:#fff}
+#miniseek[hidden]{display:none}
+.minirow{display:flex;align-items:center;gap:10px;padding:2px 12px 8px}
+#miniart{width:48px;height:48px;flex:none;border-radius:8px;overflow:hidden;background:#2a2a2a;display:flex;align-items:center;justify-content:center}
+#miniart[hidden]{display:none}
+#miniart img{width:100%;height:100%;object-fit:cover}
+.minitext{flex:1;min-width:0;text-align:left}
+footer .minitext #now{display:block;width:100%;padding:4px 0;border:0;text-align:left;font-weight:700}
+.minitext small{display:block;color:#aaa;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#minitoggle,#mininext{flex:none;width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center}
+#minitoggle[hidden],#mininext[hidden]{display:none}
+#mini svg{width:30px;height:30px;fill:#fff}
+body{padding-bottom:210px}
+#mini:has(#miniart[hidden]) .minitext #now{text-align:center;font-weight:400}
 </style>
 </head>
 <body>
@@ -236,7 +251,15 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
   <div id="artistsongs"></div>
 </section>
 <div id="gate" hidden></div>
-<footer><button id="now" type="button">曲を選んでください</button>
+<footer><div id="mini">
+  <input type="range" id="miniseek" min="0" max="1000" value="0" aria-label="再生位置" hidden>
+  <div class="minirow">
+    <span id="miniart" hidden></span>
+    <div class="minitext"><button id="now" type="button">曲を選んでください</button><small id="minisub"></small></div>
+    <button id="minitoggle" type="button" aria-label="再生・一時停止" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path id="miniicon" d="M8 5v14l11-7z"/></svg></button>
+    <button id="mininext" type="button" aria-label="次の曲" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM5 5v14l10-7z"/></svg></button>
+  </div>
+</div>
 <nav>
   <button type="button" data-page="home" aria-current="page">ホーム</button>
   <button type="button" data-page="search">さがす</button>
@@ -537,6 +560,8 @@ function play(i) {
   audio.play().catch(() => { $('now').textContent = '再生ボタンを押してください'; });
   $('now').textContent = s.name;
   $('title').textContent = (s.warning ? '⚠ ' : '') + s.name;
+  $('miniart').replaceChildren(artImg(s, true));
+  ['miniart', 'miniseek', 'minitoggle', 'mininext'].forEach(id => { $(id).hidden = false; });
   $('report').hidden = !s.id;
   detail(s);
   if ('mediaSession' in navigator) {
@@ -644,13 +669,20 @@ $('one').onclick = e => {
 $('rand').onclick = e => e.currentTarget.setAttribute('aria-pressed', e.currentTarget.getAttribute('aria-pressed') !== 'true');
 const time = t => isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '0:00';
 const progress = () => {
+  if (cur >= 0 && songs[cur]) {
+    $('miniseek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
+    $('minisub').textContent = [songs[cur].artist, time(audio.currentTime) + ' / ' + time(audio.duration)].filter(Boolean).join('　');
+  }
   $('pos').textContent = time(audio.currentTime);
   $('dur').textContent = time(audio.duration);
   $('seek').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0;
 };
 audio.ontimeupdate = audio.onloadedmetadata = progress;
 $('seek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
-const icon = () => $('icon').setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z');
+const icon = () => ['icon', 'miniicon'].forEach(id => $(id).setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'));
+$('minitoggle').onclick = () => $('toggle').click();
+$('mininext').onclick = () => $('next').click();
+$('miniseek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
 audio.onplay = audio.onpause = icon;
 $('toggle').onclick = () => { if (cur < 0) play(0); else if (audio.paused) audio.play(); else audio.pause(); };
 $('now').onclick = () => { if (cur >= 0) $('player').hidden = false; };
