@@ -182,6 +182,7 @@
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
+    window.PLAYLISTS = await must(db.from('playlists').select('*').order('created_at'));
     window.IMG = path => db.storage.from('pages').getPublicUrl(path).data.publicUrl;
     cur = songs.findIndex(s => key(s) === playing);
     queue = null;
@@ -254,6 +255,37 @@
     }
     parts.push(encoder.flush());
     return new Blob(parts, { type: 'audio/mpeg' });
+  }
+
+  // ---- プロフィールに出す再生リスト ----
+  function playlistBox() {
+    const editor = list => {
+      const [n, name] = input('リストの名前（30文字まで）', { maxLength: 30, value: list ? list.name : '' });
+      const picks = mine.map(s => {
+        const [wrap, c] = check(s.title);
+        c.checked = !!list && list.song_ids.includes(s.id);
+        return { wrap, c, id: s.id };
+      });
+      const save = button(list ? '保存する' : '作る', async () => {
+        const ids = picks.filter(p => p.c.checked).map(p => p.id).slice(0, 100);
+        if (!name.value.trim() || !ids.length) { alert('名前を入れて、曲を1つ以上えらんでください。'); return; }
+        const row = { name: name.value.trim(), song_ids: ids };
+        await must(list ? db.from('playlists').update(row).eq('id', list.id) : db.from('playlists').insert(row));
+        await refresh();
+        alert('保存しました。');
+      });
+      const remove = list ? [button('このリストを消す', async () => {
+        if (!confirm('「' + list.name + '」を消しますか？（曲は消えません）')) return;
+        await must(db.from('playlists').delete().eq('id', list.id));
+        await refresh();
+      }, 'del')] : [];
+      const d = el('details');
+      d.append(el('summary', list ? list.name : '＋ 新しいリストを作る'), n, ...picks.map(p => p.wrap), save, ...remove);
+      return d;
+    };
+    const own = (window.PLAYLISTS || []).filter(l => l.user_id === user.id);
+    const d = box('再生リスト（プロフィールに出ます）', ...own.map(editor), editor(null));
+    return d;
   }
 
   function uploadBox() {
@@ -338,7 +370,9 @@
       return row;
     });
     const wrap = el('div');
-    wrap.append(box('曲を投稿する', form), box('自分の曲', ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])));
+    wrap.append(box('曲を投稿する', form),
+      box('自分の曲', ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
+      ...(mine.length ? [playlistBox()] : []));
     return wrap;
   }
 

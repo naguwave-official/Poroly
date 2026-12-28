@@ -414,6 +414,14 @@ function showArtist(name, page) {
   if (info && !fan && (info.links || []).length) $('artistinfo').append(el('h2', 'リンク'), ...info.links.map(linkRow));
   $('artistsongs').replaceChildren();
   // 曲の欄はアーティストだけ（登録していない運営には出さない）
+  // 本人が作った再生リスト
+  const lists = fan || !info ? [] : (window.PLAYLISTS || []).filter(l => l.user_id === info.user_id && l.song_ids.some(id => songs.some(s => s.id === id)));
+  if (lists.length) $('artistsongs').append(el('h2', '再生リスト'), ...lists.map(l => {
+    const d = el('details');
+    d.append(el('summary', l.name));
+    songRows(d, l.song_ids, '曲がありません');
+    return d;
+  }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
   $('player').hidden = true;
   show('artist');
