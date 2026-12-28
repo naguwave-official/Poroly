@@ -72,7 +72,8 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 .del{font-size:13px;margin:12px 0}
 .empty{color:#aaa;margin:0 0 12px}
 .bio{white-space:pre-wrap;overflow-wrap:anywhere;color:#ccc;line-height:1.7;margin:0 0 12px}
-.yt{display:inline-block;color:#fff;text-decoration:none;border:1px solid #3a3a3a;border-radius:99px;padding:8px 16px;margin:0 0 16px}
+.bio a{color:#fff}
+.yt{margin-right:8px!important;display:inline-block;color:#fff;text-decoration:none;border:1px solid #3a3a3a;border-radius:99px;padding:8px 16px;margin:0 0 16px}
 .top{display:flex;justify-content:space-between;align-items:center}
 .top button{border:0;background:none;padding:8px;font-size:13px;margin-bottom:16px}
 .mark{width:18px;height:18px;vertical-align:-3px;margin-left:4px}
@@ -262,6 +263,32 @@ function chips(box, values, get, set) {
     return b;
   }));
 }
+// 外に出るリンク（http と https だけ）
+function link(url, text, cls) {
+  const a = el('a', text, cls);
+  if (/^https?:\/\//.test(url)) a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer nofollow';
+  return a;
+}
+function linkName(url) {
+  let host;
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+  const known = { 'youtube.com': 'YouTube', 'youtu.be': 'YouTube', 'nicovideo.jp': 'ニコニコ', 'nico.ms': 'ニコニコ', 'lit.link': 'リットリンク',
+    'x.com': 'X', 'twitter.com': 'X', 'tiktok.com': 'TikTok', 'instagram.com': 'Instagram', 'soundcloud.com': 'SoundCloud', 'piapro.jp': 'piapro', 'booth.pm': 'BOOTH' };
+  const hit = Object.keys(known).find(d => host === d || host.endsWith('.' + d));
+  return hit ? known[hit] : host;
+}
+// 紹介文の中の URL を押せるようにする
+function linked(text) {
+  const p = el('p', '', 'bio');
+  text.split(/(https?:\/\/[A-Za-z0-9\-._~:\/?#\[\]@!$&'()*+,;=%]+)/).forEach((part, i) => {
+    if (i % 2 === 0) { p.append(part); return; }
+    const url = part.replace(/[.,!?)\]']+$/, '');
+    p.append(link(url, url), part.slice(url.length));
+  });
+  return p;
+}
 function showArtist(name) {
   $('artistname').textContent = name;
   const own = songs.filter(s => s.artist === name);
@@ -269,14 +296,8 @@ function showArtist(name) {
   const official = info ? info.official : own.length && own.every(s => s.official);
   $('artistname').insertAdjacentHTML('beforeend', official ? OFFICIAL : MARK);
   $('artistinfo').replaceChildren();
-  if (info && info.bio) $('artistinfo').append(el('p', info.bio, 'bio'));
-  if (info && info.youtube) {
-    const a = el('a', '▶ YouTubeを見る', 'yt');
-    a.href = info.youtube;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    $('artistinfo').append(a);
-  }
+  if (info && info.bio) $('artistinfo').append(linked(info.bio));
+  if (info) (info.links || []).forEach(u => $('artistinfo').append(link(u, linkName(u) + ' ↗', 'yt')));
   $('artistsongs').replaceChildren();
   songRows($('artistsongs'), songs.filter(s => s.artist === name).map(key), '曲がありません');
   $('player').hidden = true;
