@@ -151,7 +151,7 @@
     follows = rows.map(r => r.artist);
     followers = canPage() ? await must(db.rpc('my_followers')) : [];
   }
-  window.followButton = info => {
+  window.followButton = (info, stay) => { // stay: 一覧の中では画面を作り直さない（開いたままにする）
     const b = el('button', '', 'yt edit');
     const show = () => {
       const on = follows.includes(info.user_id);
@@ -163,7 +163,7 @@
       else await must(db.from('follows').insert({ artist: info.user_id }));
       await loadFollows();
       show();
-      await renderAccount();
+      if (!stay) await renderAccount();
     });
     show();
     // 公式は、お知らせを届けるために外せない
@@ -172,12 +172,23 @@
   };
   function followBox() {
     const pages = window.PAGES || [];
+    // X のように、アイコン・名前・ひとこと・フォローボタンを縦に並べる
     const row = (id, name) => {
       // アーティストでない人や、まだプロフィールを書いていない人のページも開ける
       const page = pages.find(p => p.user_id === id) || { user_id: id, name, artist: false, official: false, bio: '', links: [] };
-      const b = el('button', page.name);
-      b.onclick = () => showArtist(page.name, page);
-      return b;
+      const open = () => showArtist(page.name, page);
+      const line = el('div', '', 'person'), face = el('button', '', 'pface'), main = el('button', '', 'pmain');
+      if (page.avatar) face.append(picture(page.avatar));
+      else if (page.official) { const i = el('img'); i.alt = ''; i.src = 'icon-512.png'; face.append(i); }
+      else face.textContent = [...page.name.trim()][0] || '';
+      face.setAttribute('aria-label', page.name);
+      main.append(el('b', page.name, 'pname'));
+      if (page.bio) main.append(el('span', page.bio, 'pbio'));
+      face.onclick = main.onclick = open;
+      line.append(face, main);
+      // フォローできるのはアーティスト（と公式）だけ
+      if (page.artist && id !== user.id) line.append(window.followButton(page, true));
+      return line;
     };
     const list = (title, rows) => {
       const d = el('details');
