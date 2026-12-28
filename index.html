@@ -56,6 +56,14 @@ h2{font-size:15px;margin:22px 0 10px}
 #cards button{flex:none;width:120px;border:0;border-radius:0;padding:0;background:none;text-align:left;font-size:13px;overflow-wrap:anywhere;align-self:flex-start}
 #cards span{display:flex;width:120px;height:120px;border-radius:14px;background:#2a2a2a;align-items:center;justify-content:center;margin-bottom:6px}
 #cards img{width:64px;height:64px;border-radius:10px}
+/* 曲の縁を白いネオンで光らせて、光を回す */
+@property --neon{syntax:'<angle>';inherits:false;initial-value:0deg}
+#cards{gap:18px;padding:12px 10px 8px;margin:-4px -10px 0}
+#cards span{position:relative}
+#cards span::before,#cards span::after{content:"";position:absolute;inset:-2.5px;border-radius:16px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--neon),#fff4,#fff 18%,#fff4 40%,#fff4 50%,#fff 68%,#fff4 90%,#fff4);animation:neon 3.2s linear infinite}
+#cards span::after{filter:blur(8px)}
+@keyframes neon{to{--neon:360deg}}
+@media (prefers-reduced-motion:reduce){#cards span::before,#cards span::after{animation:none;background:#fff}}
 .box{border:1px solid #3a3a3a;border-radius:14px;padding:14px;margin-bottom:12px;color:#aaa;line-height:1.7}
 .box b{color:#fff;display:block}
 .box a{color:#fff;overflow-wrap:anywhere}
