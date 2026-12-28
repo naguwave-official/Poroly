@@ -689,7 +689,10 @@
     }
     if (artist.status === 'rejected') return box('申請は承認されませんでした', cancel);
     if (artist.status === 'suspended') return box('投稿は停止されています', el('p', 'お問い合わせはメールでお願いします。'));
-    return uploadBox();
+    // 投稿のフォームは「＋」のページに出す。ここには自分の曲などが残る
+    const all = uploadBox();
+    $('postbody').replaceChildren(all.firstElementChild);
+    return all;
   }
 
   // ---- 音量をそろえる（どの曲も -14 LUFS くらいにする） ----
@@ -1306,6 +1309,9 @@
     card.append(head, title, followBox());
     const nodes = [card];
     if (admin) nodes.push(await adminBox(), await omakaseBox());
+    const canPost = !!artist && artist.status === 'approved';
+    $('postnav').hidden = !canPost;
+    if (!canPost) { $('postbody').replaceChildren(); if (!$('post').hidden) show('mypage'); }
     nodes.push(artistBox());
     nodes.push(...await hiddenBox());
     const leave = button('退会する', async () => {
@@ -1467,7 +1473,7 @@
   let told = false;
   function approvalNotice() {
     if (admin || !artist || artist.status !== 'approved') return;
-    $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', 'マイページから曲を投稿できます。')));
+    $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', '下の「＋」から曲を投稿できます。')));
     // 出した時点で「見た」と覚える（次に開いても出さない）
     const seen = 'poroly-approved-' + user.id;
     if (told) return;
@@ -1475,7 +1481,7 @@
     told = true;
     $('bell').textContent = 'お知らせ●';
     $('bell').addEventListener('click', () => { $('bell').textContent = 'お知らせ'; }, { once: true });
-    setTimeout(() => alert('🎉 アーティスト登録が承認されました！\nマイページから曲を投稿できます。'), 300);
+    setTimeout(() => alert('🎉 アーティスト登録が承認されました！\n下の「＋」から曲を投稿できます。'), 300);
   }
 
   // 申請中の人がアプリに戻ってきたら、承認されたかを見に行く
