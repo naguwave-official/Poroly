@@ -99,7 +99,7 @@
     mine = rows.filter(r => r.user_id === user.id);
     const cloud = rows.map((r, i) => ({
       id: r.id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
-      warning: r.warning, hidden: r.hidden, path: r.path, url: urls[i] && urls[i].signedUrl
+      warning: r.warning, hidden: r.hidden, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     cur = songs.findIndex(s => key(s) === playing);
@@ -236,6 +236,7 @@
 
   async function renderAccount() {
     const nodes = [box(profile.name + ' さん', button('ログアウト', logout))];
+    if (admin) nodes[0].querySelector('b').insertAdjacentHTML('beforeend', OFFICIAL);
     if (admin) nodes.push(await adminBox());
     nodes.push(artistBox());
     nodes.push(button('退会する', async () => {
