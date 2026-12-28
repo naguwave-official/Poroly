@@ -495,7 +495,9 @@
   window.openEdit = editScreen;
 
   async function renderAccount() {
-    const nodes = [box(profile.name, button('ログアウト', logout))];
+    const shownName = artist && artist.status === 'approved' ? artist.artist_name : profile.name;
+    keep(accounts().map(a => a.id === user.id ? { ...a, name: shownName } : a));
+    const nodes = [box(shownName, button('ログアウト', logout))];
     const title = nodes[0].querySelector('b');
     title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
     title.append(' さん');
