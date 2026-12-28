@@ -684,17 +684,29 @@
 
   // ---- プロフィールに出す再生リスト ----
   function playlistBox() {
+    const thumb = s => { const i = new Image(); i.alt = ''; i.src = s.art ? db.storage.from('pages').getPublicUrl(s.art).data.publicUrl : 'icon-192.png'; return i; };
     const editor = list => {
       const [n, name] = input('リストの名前（30文字まで）', { maxLength: 30, value: list ? list.name : '' });
+      // ids の順番が、そのまま再生順（チェックした順に後ろへ足す）
+      let ids = list ? list.song_ids.filter(id => mine.some(s => s.id === id)) : [];
+      const chosen = el('div');
+      const draw = () => chosen.replaceChildren(...(ids.length > 1 ? [el('p', '≡ をつかんで動かすと、再生順を変えられます')] : []), ...ids.map(id => {
+        const s = mine.find(x => x.id === id), row = el('div', '', 'order pick');
+        row.dataset.id = id;
+        row.append(window.dragHandle(row, order => { ids = order; }), thumb(s), el('b', s.title));
+        return row;
+      }));
       const picks = mine.map(s => {
         const [wrap, c] = check(s.title);
-        c.checked = !!list && list.song_ids.includes(s.id);
-        return { wrap, c, id: s.id };
+        c.checked = ids.includes(s.id);
+        c.onchange = () => { ids = c.checked ? [...ids, s.id] : ids.filter(id => id !== s.id); draw(); };
+        wrap.insertBefore(thumb(s), c.nextSibling);
+        return wrap;
       });
+      draw();
       const save = button(list ? '保存する' : '作る', async () => {
-        const ids = picks.filter(p => p.c.checked).map(p => p.id).slice(0, 100);
         if (!name.value.trim() || !ids.length) { alert('名前を入れて、曲を1つ以上えらんでください。'); return; }
-        const row = { name: name.value.trim(), song_ids: ids };
+        const row = { name: name.value.trim(), song_ids: ids.slice(0, 100) };
         await must(list ? db.from('playlists').update(row).eq('id', list.id) : db.from('playlists').insert(row));
         await refresh();
         alert('保存しました。');
@@ -705,7 +717,7 @@
         await refresh();
       }, 'del')] : [];
       const d = el('details');
-      d.append(el('summary', list ? list.name : '＋ 新しいリストを作る'), n, ...picks.map(p => p.wrap), save, ...remove);
+      d.append(el('summary', list ? list.name : '＋ 新しいリストを作る'), n, chosen, el('p', '入れる曲'), ...picks, save, ...remove);
       return d;
     };
     const own = (window.PLAYLISTS || []).filter(l => l.user_id === user.id);
@@ -787,43 +799,10 @@
       } finally { ok.textContent = '公開する'; }
     });
     // ≡ をつかんで動かして、プロフィールに並ぶ順番を変える
-    const dragHandle = row => {
-      const h = el('button', '≡', 'grip');
-      h.setAttribute('aria-label', 'ドラッグして順番を変える');
-      h.onpointerdown = e => {
-        e.preventDefault();
-        h.setPointerCapture(e.pointerId);
-        const parent = row.parentNode, rows = () => [...parent.querySelectorAll(':scope > .order')];
-        const before = rows().map(r => r.dataset.id).join();
-        let y = e.clientY, frame;
-        row.classList.add('dragging');
-        // つかんでいる行はそのまま、まわりの行を入れかえる
-        const settle = () => {
-          let prev, next;
-          while ((prev = row.previousElementSibling) && prev.matches('.order') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) parent.insertBefore(prev, row.nextSibling);
-          while ((next = row.nextElementSibling) && next.matches('.order') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) parent.insertBefore(next, row);
-        };
-        // 画面の端まで持っていくと、自動でスクロール
-        const scroll = () => {
-          if (y < 90) scrollBy(0, -9);
-          else if (y > innerHeight - 180) scrollBy(0, 9);
-          settle();
-          frame = requestAnimationFrame(scroll);
-        };
-        scroll();
-        h.onpointermove = m => { y = m.clientY; settle(); };
-        h.onpointerup = h.onpointercancel = run(async () => {
-          cancelAnimationFrame(frame);
-          h.onpointermove = h.onpointerup = h.onpointercancel = null;
-          row.classList.remove('dragging');
-          const ids = rows().map(r => r.dataset.id);
-          if (ids.join() === before) return;
-          for (const [n, id] of ids.entries()) await must(db.from('songs').update({ pos: n }).eq('id', id));
-          await refresh();
-        });
-      };
-      return h;
-    };
+    const songHandle = row => window.dragHandle(row, run(async ids => {
+      for (const [n, id] of ids.entries()) await must(db.from('songs').update({ pos: n }).eq('id', id));
+      await refresh();
+    }));
     // 応援の実績（50ごと）。正確な数は出さない
     const badges = el('div', '', 'badges');
     db.rpc('my_milestone').then(({ data, error }) => {
@@ -859,7 +838,7 @@
         }, 'del'));
       const row = el('div', '', 'order');
       row.dataset.id = s.id;
-      row.append(...(mine.length > 1 ? [dragHandle(row)] : []), d);
+      row.append(...(mine.length > 1 ? [songHandle(row)] : []), d);
       return row;
     });
     const wrap = el('div');

@@ -22,10 +22,8 @@
 body{margin:0;background:#000;color:#fff;font-family:sans-serif;padding:calc(24px + env(safe-area-inset-top)) 20px 120px}
 h1{margin:0 0 4px;font-size:30px}
 p{color:#aaa;margin:0 0 20px}
-button,label.pick{font:inherit;border:1px solid #fff;border-radius:30px;background:#000;color:#fff;padding:12px 18px;cursor:pointer}
-label.pick{display:block;text-align:center;background:#fff;color:#000;font-weight:700}
+button{font:inherit;border:1px solid #fff;border-radius:30px;background:#000;color:#fff;padding:12px 18px;cursor:pointer}
 input{position:absolute;opacity:0;width:1px;height:1px}
-#file:focus-visible+label{outline:3px solid #888}
 ul{list-style:none;padding:0}
 li button{width:100%;text-align:left;border:0;border-bottom:1px solid #333;border-radius:0;padding:16px 4px;overflow-wrap:anywhere}
 li button[aria-current="true"]{font-weight:700}
@@ -153,6 +151,15 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .thumb{display:block;max-width:140px;max-height:140px;margin-top:8px;border-radius:10px}
 .order{display:flex;gap:6px;align-items:flex-start;border-top:1px solid #3a3a3a}
 .order details{flex:1;min-width:0}
+.order .row.song{flex:1;min-width:0}
+.order button.grip{flex:none;border:0;background:none;font-size:22px;color:#aaa;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.row.song{display:flex;align-items:center;gap:12px;padding:10px 4px}
+.row.song img,.order.pick img,.form label.check img{width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none}
+.row.song span{min-width:0}
+.order.pick{align-items:center;gap:10px;padding:6px 0}
+.order.pick b{min-width:0;overflow-wrap:anywhere;font-weight:400}
+.form .order.pick button.grip{margin:0}
+.form label.check{align-items:center}
 .form .order button.grip{margin:8px 0 0;padding:14px 12px;border:0;background:none;font-size:22px;color:#aaa;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .order.dragging{background:#262626;border-radius:12px;box-shadow:0 4px 18px #000a;position:relative;z-index:1}
 .code{font-size:28px;font-weight:700;color:#fff;letter-spacing:2px}
@@ -273,9 +280,6 @@ body{padding-bottom:210px}
 </section>
 <section class="page" id="library" hidden>
   <h2>ライブラリ</h2>
-  <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav" multiple>
-  <label class="pick" for="file">自分のスマホの曲を選ぶ</label>
-  <div class="box" style="margin-top:12px">選んだ曲は、このスマホの中だけで再生します。どこにも送られません。</div>
   <h2>再生リスト</h2>
   <div id="playlists"></div>
   <h2>いいねした曲</h2>
@@ -532,9 +536,7 @@ function showArtist(name, page) {
   if (lists.length) $('artistsongs').append(el('h2', '再生リスト'), ...lists.map(l => {
     const d = el('details');
     d.append(el('summary', l.name));
-    // 投稿した順（古い曲が先）に並べて流す
-    const when = id => Date.parse((songs.find(s => key(s) === id) || {}).created_at) || 0;
-    songRows(d, [...l.song_ids].sort((a, b) => when(a) - when(b)), '曲がありません');
+    songRows(d, l.song_ids, '曲がありません');
     return d;
   }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
@@ -574,11 +576,48 @@ function songRows(box, names, empty) {
   const found = names.map(n => songs.find(s => key(s) === n)).filter(Boolean);
   if (!found.length) { box.append(el('p', empty, 'empty')); return; }
   found.forEach(s => {
-    const b = el('button', s.name, 'row');
+    const b = el('button', '', 'row song');
+    b.append(artImg(s, true), el('span', s.name));
     b.onclick = () => { queue = found; play(songs.indexOf(s)); $('player').hidden = false; };
     box.append(b);
   });
 }
+// ≡ をつかんで行（.order）を並べ替える。終わったら done(並んだ順のid) を呼ぶ
+window.dragHandle = (row, done) => {
+  const h = el('button', '≡', 'grip');
+  h.setAttribute('aria-label', 'ドラッグして順番を変える');
+  h.onpointerdown = e => {
+    e.preventDefault();
+    h.setPointerCapture(e.pointerId);
+    const parent = row.parentNode, rows = () => [...parent.querySelectorAll(':scope > .order')];
+    const before = rows().map(r => r.dataset.id).join();
+    let y = e.clientY, frame;
+    row.classList.add('dragging');
+    // つかんでいる行はそのまま、まわりの行を入れかえる
+    const settle = () => {
+      let prev, next;
+      while ((prev = row.previousElementSibling) && prev.matches('.order') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) parent.insertBefore(prev, row.nextSibling);
+      while ((next = row.nextElementSibling) && next.matches('.order') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) parent.insertBefore(next, row);
+    };
+    // 画面の端まで持っていくと、自動でスクロール
+    const scroll = () => {
+      if (y < 90) scrollBy(0, -9);
+      else if (y > innerHeight - 180) scrollBy(0, 9);
+      settle();
+      frame = requestAnimationFrame(scroll);
+    };
+    scroll();
+    h.onpointermove = m => { y = m.clientY; settle(); };
+    h.onpointerup = h.onpointercancel = () => {
+      cancelAnimationFrame(frame);
+      h.onpointermove = h.onpointerup = h.onpointercancel = null;
+      row.classList.remove('dragging');
+      const ids = rows().map(r => r.dataset.id);
+      if (ids.join() !== before) done(ids);
+    };
+  };
+  return h;
+};
 function renderSaved() {
   const s = songs[cur];
   const liked = !!s && saved.likes.includes(key(s));
@@ -599,6 +638,16 @@ function renderSaved() {
     d.open = open.includes(l.name);
     d.append(el('summary', l.name));
     songRows(d, l.songs, 'まだ曲がありません');
+    const rows = [...d.querySelectorAll('.row.song')];
+    if (rows.length > 1) {
+      const shown = l.songs.filter(n => songs.some(s => key(s) === n));
+      rows.forEach((b, i) => {
+        const row = el('div', '', 'order');
+        row.dataset.id = shown[i];
+        b.before(row);
+        row.append(window.dragHandle(row, ids => { l.songs = [...ids, ...l.songs.filter(n => !ids.includes(n))]; save(); renderSaved(); }), b);
+      });
+    }
     del.onclick = () => { if (confirm('「' + l.name + '」を消しますか？')) { saved.lists.splice(saved.lists.indexOf(l), 1); save(); renderSaved(); } };
     d.append(del);
     return d;
@@ -739,7 +788,6 @@ $('showly').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; $('showl
 $('share').onclick = async () => {
   const s = songs[cur];
   if (!s) return;
-  if (!s.file && !s.id) { alert('自分のスマホから選んだ曲は送れません'); return; }
   const url = location.href.split('#')[0] + '#song=' + encodeURIComponent(key(s));
   try {
     if (navigator.share) await navigator.share({ title: 'Poroly', text: (window.TR || String)('この曲に出会えてよかった｜' + s.name), url });
@@ -754,15 +802,6 @@ $('omakase').onclick = () => {
   play(Math.floor(Math.random() * songs.length));
 };
 
-$('file').onchange = e => {
-  if (!e.target.files.length) return;
-  songs.forEach(s => URL.revokeObjectURL(s.url));
-  songs = [...e.target.files].map(f => ({ name: f.name.replace(/\.[^.]+$/, ''), url: URL.createObjectURL(f) }));
-  queue = null;
-  render();
-  renderSaved();
-  play(0);
-};
 audio.onended = next;
 audio.onerror = () => { $('title').textContent = $('now').textContent = 'この曲は再生できません。MP3かM4Aで試してください'; };
 $('next').onclick = next;
