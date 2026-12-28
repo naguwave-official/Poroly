@@ -250,8 +250,12 @@ body{padding-bottom:210px}
 .officialpage .banner:empty::after{content:'Poroly';position:absolute;right:18px;bottom:14px;font-size:34px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.8)}
 .officialpage .officialtag{display:table;margin:0 0 12px;padding:4px 12px;border-radius:999px;background:#fff;color:#111;font-size:12px;font-weight:700}
 #artistinfo .artisttag{color:#fff;display:table;margin:0 0 12px;padding:3px 12px;border:1px solid #fff;border-radius:999px;font-size:12px;font-weight:700}
-.listbar{display:flex;gap:8px;margin:10px 0}
-.listbar button{flex:1}
+.listbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:4px 0}
+.listbar button{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;margin:0;border:0;border-radius:50%;background:none;color:#666}
+.listbar svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.listbar .looptoggle[aria-pressed="true"]{background:none;color:#fff}
+.listbar .playall{background:#fff;color:#111}
+.listbar .playall svg{fill:currentColor;stroke:none}
 .poro.official{border:1.5px solid #fff;background:linear-gradient(160deg,#26262c,#141416 70%);box-shadow:0 0 14px rgba(255,255,255,.28)}
 .poro.official>.got:first-child{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#fff;color:#111;font-weight:700}
 .compose{overflow-y:auto}
@@ -579,7 +583,7 @@ function showArtist(name, page) {
   if (lists.length) $('artistsongs').append(el('h2', '再生リスト'), ...lists.map(l => {
     const d = el('details');
     d.append(el('summary', l.name));
-    songRows(d, l.song_ids, '曲がありません');
+    songRows(d, l.song_ids, '曲がありません', true);
     return d;
   }));
   if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
@@ -627,7 +631,11 @@ let looping = true;
 try { looping = localStorage.getItem('poroly-loop') !== 'off'; } catch (e) {}
 function listBar(found) {
   const bar = el('div', '', 'listbar');
-  const all = el('button', '▶ すべて再生'), loop = el('button', '🔁 ループ', 'looptoggle');
+  const all = el('button', '', 'playall'), loop = el('button', '', 'looptoggle');
+  all.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  loop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3l4 4-4 4M3 11V9a2 2 0 0 1 2-2h16M7 21l-4-4 4-4M21 13v2a2 2 0 0 1-2 2H3"/></svg>';
+  all.setAttribute('aria-label', 'すべて再生');
+  loop.setAttribute('aria-label', 'ループ');
   all.onclick = () => { queue = found; play(songs.indexOf(found[0])); };
   loop.setAttribute('aria-pressed', looping);
   loop.onclick = () => {
@@ -635,13 +643,13 @@ function listBar(found) {
     try { localStorage.setItem('poroly-loop', looping ? 'on' : 'off'); } catch (e) {}
     document.querySelectorAll('.looptoggle').forEach(b => b.setAttribute('aria-pressed', looping));
   };
-  bar.append(all, loop);
+  bar.append(loop, all);
   return bar;
 }
-function songRows(box, names, empty) {
+function songRows(box, names, empty, playlist) {
   const found = names.map(n => songs.find(s => key(s) === n)).filter(Boolean);
   if (!found.length) { box.append(el('p', empty, 'empty')); return; }
-  box.append(listBar(found));
+  if (playlist) box.append(listBar(found));
   found.forEach(s => {
     const b = el('button', '', 'row song');
     b.append(artImg(s, true), el('span', s.name));
@@ -704,7 +712,7 @@ function renderSaved() {
     d.dataset.name = l.name;
     d.open = open.includes(l.name);
     d.append(el('summary', l.name));
-    songRows(d, l.songs, 'まだ曲がありません');
+    songRows(d, l.songs, 'まだ曲がありません', true);
     const rows = [...d.querySelectorAll('.row.song')];
     if (rows.length > 1) {
       const shown = l.songs.filter(n => songs.some(s => key(s) === n));
