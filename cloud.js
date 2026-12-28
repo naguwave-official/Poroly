@@ -295,6 +295,17 @@
     img.loading = 'lazy';
     return img;
   }
+  // ぽろりとコメントの、名前の前に出すアイコン
+  function whoIs(name, page) {
+    const box = el('span', '', 'by'), face = el('i', '', 'face');
+    if (page && page.avatar) face.append(picture(page.avatar));
+    else if (page && page.official) { const i = el('img'); i.alt = ''; i.src = 'icon-512.png'; face.append(i); }
+    else face.textContent = [...name.textContent.trim()][0] || '';
+    if (name.onclick) face.onclick = name.onclick;
+    box.append(face, name);
+    return box;
+  }
+
   function commentCard(c, s) {
     const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
     const page = (window.PAGES || []).find(x => x.user_id === c.user_id);
@@ -304,7 +315,7 @@
       name.onclick = () => showArtist(page.name, page);
     }
     const date = new Date(c.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    who.append(name, el('span', date + (c.edited ? '（編集済み）' : '')));
+    who.append(whoIs(name, page), el('span', date + (c.edited ? '（編集済み）' : '')));
     if (c.pinned) card.append(el('p', '📌 ピン留め', 'got'));
     card.append(who);
     if (c.body) card.append(el('p', c.body, 'body'));
@@ -349,7 +360,7 @@
       name.insertAdjacentHTML('beforeend', page.official ? OFFICIAL : MARK);
       name.onclick = () => showArtist(page.name, page);
     }
-    who.append(name, el('span', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
+    who.append(whoIs(name, page), el('span', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
     card.append(el('p', '❝ ぽろり', 'got'), who, el('p', p.body, 'body'));
     if (s) {
       const chip = el('button', '', 'song');
