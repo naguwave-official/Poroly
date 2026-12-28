@@ -172,6 +172,7 @@
     if (info.official && follows.includes(info.user_id)) b.disabled = true;
     return b;
   };
+  let openFollow = null, openSettings = false;
   function followBox() {
     const pages = window.PAGES || [];
     // X のように、アイコン・名前・ひとこと・フォローボタンを縦に並べる
@@ -192,15 +193,28 @@
       if (page.artist && id !== user.id) line.append(window.followButton(page, true));
       return line;
     };
-    const list = (title, rows) => {
-      const d = el('details');
-      d.append(el('summary', title), ...(rows.length ? rows : [el('p', 'まだいません', 'empty')]));
-      return d;
-    };
     const following = follows.map(id => pages.find(p => p.user_id === id && p.artist)).filter(Boolean);
-    return box('フォロー（あなただけに見えます）',
-      list('フォロー中', following.map(p => row(p.user_id, p.name))),
-      ...(canPage() ? [list('フォロワー', followers.map(f => row(f.user_id, f.name)))] : []));
+    // 「フォロー」「フォロワー」を横に並べて、押したほうの一覧を下に開く（人数は出さない）
+    const wrap = el('div', '', 'fol'), tabs = el('div', '', 'foltabs'), list = el('div');
+    const items = [['following', 'フォロー', () => following.map(p => row(p.user_id, p.name))]];
+    if (canPage()) items.push(['followers', 'フォロワー', () => followers.map(f => row(f.user_id, f.name))]);
+    const draw = () => {
+      tabs.querySelectorAll('button').forEach(x => x.setAttribute('aria-expanded', x.dataset.fol === openFollow));
+      const item = items.find(x => x[0] === openFollow);
+      if (!item) return list.replaceChildren();
+      const rows = item[2]();
+      list.replaceChildren(el('p', 'あなただけに見えます', 'empty'), ...(rows.length ? rows : [el('p', 'まだいません', 'empty')]));
+    };
+    items.forEach(([key, label]) => {
+      const t = el('button', label);
+      t.type = 'button';
+      t.dataset.fol = key;
+      t.onclick = () => { openFollow = openFollow === key ? null : key; draw(); };
+      tabs.append(t);
+    });
+    wrap.append(tabs, list);
+    draw();
+    return wrap;
   }
 
   // ---- 曲 ----
@@ -1271,8 +1285,9 @@
   async function renderAccount() {
     const shownName = artist && artist.status === 'approved' ? artist.artist_name : profile.name;
     keep(accounts().map(a => a.id === user.id ? { ...a, name: shownName } : a));
-    const nodes = [box(shownName, button('ログアウト', logout))];
-    const title = nodes[0].querySelector('b');
+    // 上の段はアイコンと、右上に編集・自分のページ
+    const card = el('div', '', 'box form me'), head = el('div', '', 'mehead'), side = el('div', '', 'meside');
+    const title = el('b', shownName, 'mename');
     title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
     title.append(' さん');
     const mypage = (window.PAGES || []).find(p => p.user_id === user.id);
@@ -1281,16 +1296,14 @@
     const icon = avatar(me, me.official, !me.artist);
     icon.classList.add('myicon');
     icon.onclick = () => showArtist(me.name, me);
-    nodes[0].prepend(icon);
-    const edit = button('プロフィールを編集', editScreen), view = button('自分のページを見る', () => showArtist(me.name, me));
-    nodes[0].insertBefore(edit, nodes[0].lastChild);
-    nodes[0].insertBefore(view, nodes[0].lastChild);
+    side.append(button('プロフィールを編集', editScreen), button('自分のページを見る', () => showArtist(me.name, me)));
+    head.append(icon, side);
+    card.append(head, title, followBox());
+    const nodes = [card];
     if (admin) nodes.push(await adminBox(), await omakaseBox());
-    nodes.push(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))));
-    nodes.push(followBox());
     nodes.push(artistBox());
     nodes.push(...await hiddenBox());
-    nodes.push(button('退会する', async () => {
+    const leave = button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       const images = await must(db.storage.from('pages').list(user.id));
       if (images.length) await must(db.storage.from('pages').remove(images.map(f => user.id + '/' + f.name)));
@@ -1301,7 +1314,13 @@
       // 曲がDBから消えたあとでないと、本人は曲ファイルを消せない
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
       await logout();
-    }, 'del'));
+    }, 'del');
+    // めったに使わない操作は「設定」の中にしまう
+    const settings = el('details', '', 'settings');
+    settings.open = openSettings;
+    settings.ontoggle = () => { openSettings = settings.open; };
+    settings.append(el('summary', '⚙ 設定'), box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))), button('ログアウト', logout), leave);
+    nodes.splice(1, 0, settings);
     account.replaceChildren(...nodes);
   }
 
