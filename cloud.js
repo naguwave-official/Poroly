@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。投稿する人はXのID、曲、歌詞。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -245,16 +245,17 @@
     links.value = page ? (page.links || []).join('\n') : '';
     const form = el('form'), ok = el('button', '保存する', 'big');
     ok.type = 'submit';
-    form.append(b, y, ok);
+    form.append(b, ...(canPage() ? [y] : []), ok);
     form.onsubmit = run(async () => {
-      const list = links.value.split(/\s+/).filter(Boolean);
+      const list = canPage() ? links.value.split(/\s+/).filter(Boolean) : [];
+      if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
       if (list.length > 8 || list.some(u => u.length > 300 || !/^https?:\/\/\S+$/.test(u))) { alert('リンクは https:// で始まるものを、1行に1つ、8個まで入れてください。'); return; }
       await must(db.from('pages').upsert({ user_id: user.id, bio: bio.value.trim(), links: list }));
       await refresh();
       alert('保存しました。');
     });
     const nodes = [el('p', 'ここに書いたことは、ほかの人にも見えます。'), form];
-    if (page) nodes.push(button('自分のページを見る', () => showArtist(page.name)));
+    if (page) nodes.push(button('自分のページを見る', () => showArtist(page.name, page)));
     return box('プロフィールを編集', ...nodes);
   }
 
@@ -264,10 +265,10 @@
     title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
     title.append(' さん');
     const mypage = (window.PAGES || []).find(p => p.user_id === user.id);
-    if (mypage) { title.style.cursor = 'pointer'; title.onclick = () => showArtist(mypage.name); }
+    if (mypage) { title.style.cursor = 'pointer'; title.onclick = () => showArtist(mypage.name, mypage); }
     if (admin) nodes.push(await adminBox());
     nodes.push(artistBox());
-    if (canPage()) nodes.push(pageBox());
+    nodes.push(pageBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));

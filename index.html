@@ -289,17 +289,18 @@ function linked(text) {
   });
   return p;
 }
-function showArtist(name) {
+function showArtist(name, page) {
   $('artistname').textContent = name;
   const own = songs.filter(s => s.artist === name);
-  const info = (window.PAGES || []).find(p => p.name === name);
+  const info = page || (window.PAGES || []).find(p => p.artist && p.name === name);
+  const fan = info && !info.artist; // ふつうのユーザーのページ
   const official = info ? info.official : own.length && own.every(s => s.official);
-  $('artistname').insertAdjacentHTML('beforeend', official ? OFFICIAL : MARK);
+  if (!fan) $('artistname').insertAdjacentHTML('beforeend', official ? OFFICIAL : MARK);
   $('artistinfo').replaceChildren();
-  if (info && info.bio) $('artistinfo').append(linked(info.bio));
-  if (info) (info.links || []).forEach(u => $('artistinfo').append(link(u, linkName(u) + ' ↗', 'yt')));
+  if (info && info.bio) $('artistinfo').append(fan ? el('p', info.bio, 'bio') : linked(info.bio));
+  if (info && !fan) (info.links || []).forEach(u => $('artistinfo').append(link(u, linkName(u) + ' ↗', 'yt')));
   $('artistsongs').replaceChildren();
-  songRows($('artistsongs'), songs.filter(s => s.artist === name).map(key), '曲がありません');
+  if (!fan) songRows($('artistsongs'), own.map(key), '曲がありません');
   $('player').hidden = true;
   show('artist');
 }
