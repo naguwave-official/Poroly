@@ -881,15 +881,6 @@ audio.onended = () => {
   if (!looping && queue && !shuffled() && songs[cur] === queue[queue.length - 1]) return;
   next();
 };
-// 裏で聴いているときは、曲が終わりきる前に次へ切り替える（一度途切れると、次の曲が無音になる端末がある）
-let switchedFrom = '';
-audio.addEventListener('timeupdate', () => {
-  if (!document.hidden || audio.loop || audio.paused || !(audio.duration > 5) || audio.duration - audio.currentTime > 0.6) return;
-  if (switchedFrom === audio.src) return;
-  switchedFrom = audio.src;
-  audio.onended();
-});
-audio.addEventListener('playing', () => { if (audio.currentTime < 1) switchedFrom = ''; });
 audio.onerror = () => { $('title').textContent = $('now').textContent = 'この曲は再生できません。MP3かM4Aで試してください'; };
 $('next').onclick = next;
 $('prev').onclick = prev;
