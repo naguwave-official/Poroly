@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません）。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -91,6 +91,50 @@
     save();
   }
 
+  // ---- フォロー（だれがだれをフォローしているかは本人にしか見えない） ----
+  let follows = [], followers = [];
+  async function loadFollows() {
+    const rows = await must(db.from('follows').select('artist').eq('follower', user.id).order('created_at', { ascending: false }));
+    follows = rows.map(r => r.artist);
+    followers = canPage() ? await must(db.rpc('my_followers')) : [];
+  }
+  window.followButton = info => {
+    const b = el('button', '', 'yt edit');
+    const show = () => {
+      const on = follows.includes(info.user_id);
+      b.textContent = on ? 'フォロー中' : 'フォローする';
+      b.setAttribute('aria-pressed', on);
+    };
+    b.onclick = run(async () => {
+      if (follows.includes(info.user_id)) await must(db.from('follows').delete().eq('follower', user.id).eq('artist', info.user_id));
+      else await must(db.from('follows').insert({ artist: info.user_id }));
+      await loadFollows();
+      show();
+      await renderAccount();
+    });
+    show();
+    return b;
+  };
+  function followBox() {
+    const pages = window.PAGES || [];
+    const row = (id, name) => {
+      const page = pages.find(p => p.user_id === id && p.artist);
+      if (!page) return el('p', name);
+      const b = el('button', page.name);
+      b.onclick = () => showArtist(page.name, page);
+      return b;
+    };
+    const list = (title, rows) => {
+      const d = el('details');
+      d.append(el('summary', title), ...(rows.length ? rows : [el('p', 'まだいません', 'empty')]));
+      return d;
+    };
+    const following = follows.map(id => pages.find(p => p.user_id === id && p.artist)).filter(Boolean);
+    return box('フォロー（あなただけに見えます）',
+      list('フォロー中', following.map(p => row(p.user_id, p.name))),
+      ...(canPage() ? [list('フォロワー', followers.map(f => row(f.user_id, f.name)))] : []));
+  }
+
   // ---- 曲 ----
   async function loadSongs() {
     const rows = await must(db.from('songs').select('*').order('created_at', { ascending: false }));
@@ -109,16 +153,6 @@
     render();
     renderSaved();
   }
-
-  // 次の曲だけ先に読み込む（画面オフでも止まりにくくする）
-  $('audio').addEventListener('play', async () => {
-    const order = queue || songs, at = order.indexOf(songs[cur]), s = order[(at + 1) % order.length];
-    if (!s || !s.id || s.url.startsWith('blob:')) return;
-    try {
-      const r = await fetch(s.url);
-      if (r.ok) s.url = URL.createObjectURL(await r.blob());
-    } catch (e) {}
-  });
 
   $('report').onclick = run(async () => {
     const s = songs[cur];
@@ -353,6 +387,7 @@
     icon.onclick = () => showArtist(me.name, me);
     nodes[0].prepend(icon);
     if (admin) nodes.push(await adminBox());
+    nodes.push(followBox());
     nodes.push(artistBox());
     nodes.push(pageBox());
     nodes.push(button('退会する', async () => {
@@ -370,6 +405,7 @@
   async function refresh() {
     artist = await must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle());
     await loadSongs();
+    await loadFollows();
     await renderAccount();
   }
 

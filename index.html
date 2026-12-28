@@ -380,6 +380,7 @@ function showArtist(name, page) {
     b.onclick = () => document.querySelector('nav [data-page=mypage]').click();
     $('artistinfo').prepend(b);
   }
+  if (info && !fan && window.followButton && info.user_id !== window.ME) $('artistinfo').prepend(window.followButton(info));
   if (info && !fan && (info.links || []).length) $('artistinfo').append(el('h2', 'リンク'), ...info.links.map(linkRow), el('h2', '曲'));
   $('artistsongs').replaceChildren();
   if (!fan) songRows($('artistsongs'), own.map(key), '曲がありません');
@@ -504,6 +505,7 @@ const prev = () => step(-1);
 
 function render() {
   voice = tag = '';
+  if (cur < 0) $('now').textContent = songs.length ? '曲をタップしてください' : 'まだ曲がありません';
   chips($('voices'), [...new Set(songs.map(s => s.voice).filter(Boolean))], () => voice, v => { voice = v; });
   chips($('tags'), [...new Set(songs.flatMap(s => s.tags || []))], () => tag, v => { tag = v; });
   $('cards').replaceChildren(...songs.map((s, i) => {
@@ -541,8 +543,6 @@ $('newpl').onsubmit = e => {
 const shared = songs.findIndex(s => '#song=' + encodeURIComponent(key(s)) === location.hash);
 if (shared >= 0) { play(shared); $('player').hidden = false; }
 
-// 画面を消している間に通信が止まらないように、先に全部読み込んでおく
-if (cur < 0) $('now').textContent = '曲を読み込み中…';
 const show = id => {
   document.querySelectorAll('.page').forEach(p => { p.hidden = p.id !== id; });
   document.querySelectorAll('nav button').forEach(b => b.dataset.page === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
@@ -564,6 +564,7 @@ $('share').onclick = async () => {
   } catch (e) {}
 };
 $('omakase').onclick = () => {
+  if (!songs.length) { alert('まだ曲がありません'); return; }
   queue = null;
   $('rand').setAttribute('aria-pressed', 'true');
   play(Math.floor(Math.random() * songs.length));

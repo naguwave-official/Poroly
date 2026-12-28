@@ -3,23 +3,4 @@
 // art    : イラストのファイル名（なければ ''）
 // tags   : 気分タグ 例 ['夜', '切ない']
 // lyrics : ` と ` の間に歌詞を貼る
-const SONGS = [
-  {
-    name: 'Rerun Girl',
-    file: 'ヒビノナ「Rerun Girl」feat.Hatsune Miku.mp3',
-    artist: 'ヒビノナ',
-    voice: '初音ミク',
-    art: '',
-    tags: [],
-    lyrics: ``
-  },
-  {
-    name: 'doでしょう？',
-    file: 'ヒビノナ「doでしょう？」feat.Hatsune Miku.mp3',
-    artist: 'ヒビノナ',
-    voice: '初音ミク',
-    art: '',
-    tags: [],
-    lyrics: ``
-  }
-];
+const SONGS = [];
