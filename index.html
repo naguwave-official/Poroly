@@ -250,6 +250,8 @@ body{padding-bottom:210px}
 .officialpage .banner:empty::after{content:'Poroly';position:absolute;right:18px;bottom:14px;font-size:34px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.8)}
 .officialpage .officialtag{display:table;margin:0 0 12px;padding:4px 12px;border-radius:999px;background:#fff;color:#111;font-size:12px;font-weight:700}
 #artistinfo .artisttag{color:#fff;display:table;margin:0 0 12px;padding:3px 12px;border:1px solid #fff;border-radius:999px;font-size:12px;font-weight:700}
+.listbar{display:flex;gap:8px;margin:10px 0}
+.listbar button{flex:1}
 .poro.official{border:1.5px solid #fff;background:linear-gradient(160deg,#26262c,#141416 70%);box-shadow:0 0 14px rgba(255,255,255,.28)}
 .poro.official>.got:first-child{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#fff;color:#111;font-weight:700}
 .compose{overflow-y:auto}
@@ -620,9 +622,26 @@ function el(tag, text, cls) {
   if (tag === 'button') e.type = 'button';
   return e;
 }
+// 一覧の「ループ」。オフにすると、一覧の最後の曲で止まる
+let looping = true;
+try { looping = localStorage.getItem('poroly-loop') !== 'off'; } catch (e) {}
+function listBar(found) {
+  const bar = el('div', '', 'listbar');
+  const all = el('button', '▶ すべて再生'), loop = el('button', '🔁 ループ', 'looptoggle');
+  all.onclick = () => { queue = found; play(songs.indexOf(found[0])); };
+  loop.setAttribute('aria-pressed', looping);
+  loop.onclick = () => {
+    looping = !looping;
+    try { localStorage.setItem('poroly-loop', looping ? 'on' : 'off'); } catch (e) {}
+    document.querySelectorAll('.looptoggle').forEach(b => b.setAttribute('aria-pressed', looping));
+  };
+  bar.append(all, loop);
+  return bar;
+}
 function songRows(box, names, empty) {
   const found = names.map(n => songs.find(s => key(s) === n)).filter(Boolean);
   if (!found.length) { box.append(el('p', empty, 'empty')); return; }
+  box.append(listBar(found));
   found.forEach(s => {
     const b = el('button', '', 'row song');
     b.append(artImg(s, true), el('span', s.name));
@@ -869,7 +888,10 @@ $('omakase').onclick = () => {
   play(Math.floor(Math.random() * songs.length));
 };
 
-audio.onended = next;
+audio.onended = () => {
+  if (!looping && queue && !shuffled() && songs[cur] === queue[queue.length - 1]) return;
+  next();
+};
 audio.onerror = () => { $('title').textContent = $('now').textContent = 'この曲は再生できません。MP3かM4Aで試してください'; };
 $('next').onclick = next;
 $('prev').onclick = prev;
