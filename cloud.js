@@ -11,12 +11,12 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク、ぽろり（ほかの利用者に公開されます）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
   const note = document.querySelector('#mypage .empty');
-  if (note) note.textContent = '曲の通報は再生画面からできます。ぽろりは準備中です。';
+  if (note) note.textContent = '曲の通報は再生画面からできます。';
 
   let user = null, profile = null, artist = null, admin = false, mine = [], syncTimer;
 
@@ -177,7 +177,7 @@
     const playing = songs[cur] ? key(songs[cur]) : null;
     mine = rows.filter(r => r.user_id === user.id).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
     const cloud = rows.map((r, i) => ({
-      id: r.id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
+      id: r.id, user_id: r.user_id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
       warning: r.warning, hidden: r.hidden, pos: r.pos, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
@@ -198,6 +198,135 @@
     if (error && error.code !== '23505') throw error;
     alert(error ? 'この曲はもう通報しています。' : '通報しました。管理人が確認します。');
   });
+
+  // ---- ぽろり（曲を1つそえた140文字まで。新しい順。数は出さない） ----
+  let likes = [];
+  async function loadPoros() {
+    const rows = await must(db.from('pororis').select('*').order('created_at', { ascending: false }).limit(50));
+    likes = await must(db.from('poro_likes').select('*'));
+    const top = el('button', '＋ ぽろりする', 'big');
+    top.onclick = () => compose();
+    // 自分の曲で見えなくしたものは、自分の画面には出さない
+    const list = rows.filter(p => {
+      const s = songs.find(x => x.id === p.song_id);
+      return s && !(p.hidden_by_artist && s.user_id === user.id);
+    });
+    $('poros').replaceChildren(top, ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。最初のひとことをどうぞ。', 'empty')]));
+  }
+  // 再生画面（曲のページ）に、その曲のぽろりを並べる
+  window.songPoros = async s => {
+    const box = $('songporos');
+    box.replaceChildren();
+    box.hidden = !(s && s.id);
+    if (box.hidden) return;
+    box.dataset.song = s.id;
+    const write = el('button', '＋ この曲でぽろり', 'big');
+    write.onclick = () => compose(s.id);
+    box.append(el('h2', 'この曲のぽろり'), write);
+    const { data, error } = await db.from('pororis').select('*').eq('song_id', s.id).order('created_at', { ascending: false }).limit(50);
+    if (error || box.dataset.song !== s.id) return;
+    box.querySelectorAll('.poro').forEach(n => n.remove());
+    box.append(...data.filter(p => !p.hidden_by_artist).map(poroCard));
+  };
+  async function reloadPoros() {
+    await loadPoros();
+    if (songs[cur]) await window.songPoros(songs[cur]);
+  }
+  function poroCard(p) {
+    const s = songs.find(x => x.id === p.song_id);
+    const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
+    const page = (window.PAGES || []).find(x => x.user_id === p.user_id);
+    name.textContent = page ? page.name : p.name;
+    if (page && (page.official || page.artist)) {
+      name.insertAdjacentHTML('beforeend', page.official ? OFFICIAL : MARK);
+      name.onclick = () => showArtist(page.name, page);
+    }
+    who.append(name, el('span', new Date(p.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })));
+    card.append(who, el('p', p.body, 'body'));
+    if (s) {
+      const chip = el('button', '', 'song');
+      chip.append(artImg(s, true), el('span', '▶ ' + s.name + (s.artist ? ' ／ ' + s.artist : '')));
+      chip.onclick = () => { queue = null; play(songs.indexOf(s)); $('player').hidden = false; };
+      card.append(chip);
+    }
+    const mineToo = p.user_id === user.id, tools = el('div', '', 'tools');
+    if (mineToo && likes.some(l => l.poro_id === p.id && l.user_id !== user.id)) card.append(el('p', '♥ いいねが届いています（あなただけに見えます）', 'got'));
+    if (!mineToo) {
+      const liked = () => likes.some(l => l.poro_id === p.id && l.user_id === user.id);
+      const heart = button('', async () => {
+        if (liked()) {
+          await must(db.from('poro_likes').delete().eq('poro_id', p.id).eq('user_id', user.id));
+          likes = likes.filter(l => !(l.poro_id === p.id && l.user_id === user.id));
+        } else {
+          await must(db.from('poro_likes').insert({ poro_id: p.id }));
+          likes.push({ poro_id: p.id, user_id: user.id });
+        }
+        show();
+      });
+      const show = () => { heart.textContent = liked() ? '♥ いいね' : '♡ いいね'; heart.setAttribute('aria-pressed', liked()); };
+      show();
+      tools.append(heart);
+    }
+    if (!mineToo && s && s.user_id === user.id) tools.append(button('見えなくする', async () => {
+      if (!confirm('このぽろりを、曲のページとあなたの画面から見えなくしますか？（タイムラインには残ります）')) return;
+      await must(db.rpc('hide_poro', { poro: p.id, hide: true }));
+      await reloadPoros();
+    }));
+    if (!mineToo) tools.append(button('通報', async () => {
+      const reason = prompt('どこが問題ですか？（500文字まで）');
+      if (!reason || !reason.trim()) return;
+      const { error } = await db.from('poro_reports').insert({ poro_id: p.id, reason: reason.trim().slice(0, 500) });
+      if (error && error.code !== '23505') throw error;
+      alert(error ? 'このぽろりはもう通報しています。' : '通報しました。管理人が確認します。');
+    }));
+    if (mineToo || admin) tools.append(button('削除', async () => {
+      if (!confirm('このぽろりを削除しますか？')) return;
+      await must(db.from('pororis').delete().eq('id', p.id));
+      card.remove();
+      await reloadPoros();
+    }));
+    card.append(tools);
+    return card;
+  }
+  function compose(songId) {
+    if (!songs.some(s => s.id)) { alert('まだ曲がありません'); return; }
+    const over = el('div', '', 'crop compose'), form = el('form', '', 'form');
+    const pick = el('label', 'そえる曲'), select = el('select');
+    select.append(...songs.filter(s => s.id).map(s => new Option(s.name + (s.artist ? ' ／ ' + s.artist : ''), s.id)));
+    if (songId) select.value = songId;
+    pick.append(select);
+    const [b, body] = input('ひとこと（140文字まで）', { rows: 5, maxLength: 140, required: true });
+    const bar = el('div', '', 'cropbar'), cancel = el('button', 'やめる'), ok = el('button', 'ぽろりする');
+    ok.type = 'submit';
+    cancel.onclick = () => over.remove();
+    bar.append(cancel, ok);
+    form.append(bar, pick, b, el('p', 'みんなに見えます。比べたり、下げたりしないでね。', 'empty'));
+    form.onsubmit = run(async () => {
+      if (!body.value.trim()) return;
+      await must(db.from('pororis').insert({ song_id: select.value, body: body.value.trim() }));
+      over.remove();
+      await reloadPoros();
+    });
+    over.append(form);
+    document.body.append(over);
+    body.focus();
+  }
+  document.querySelector('nav [data-page=home]').addEventListener('click', () => { loadPoros().catch(e => console.warn(e.message)); });
+  // アーティストが見えなくしたぽろりを、もとに戻せるようにする
+  async function hiddenBox() {
+    const ids = mine.map(s => s.id);
+    if (!ids.length) return [];
+    const rows = await must(db.from('pororis').select('*').eq('hidden_by_artist', true).order('created_at', { ascending: false }));
+    const list = rows.filter(p => ids.includes(p.song_id)).map(p => {
+      const d = el('div', '', 'item');
+      d.append(el('p', p.name + '：' + p.body), button('もとに戻す', async () => {
+        await must(db.rpc('hide_poro', { poro: p.id, hide: false }));
+        await refresh();
+      }));
+      return d;
+    });
+    return list.length ? [box('見えなくしたぽろり', ...list)] : [];
+  }
 
   // ---- マイページ ----
   function artistBox() {
@@ -516,11 +645,34 @@
         button('対応済みにする', async () => { await must(db.from('reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
       return d;
     });
-    $('bell').textContent = waiting.length + reports.length ? 'お知らせ●' : 'お知らせ';
+    const poroReports = await must(db.from('poro_reports').select('*, pororis(body, name)').eq('done', false).order('created_at'));
+    const poroReported = poroReports.map(r => {
+      const d = el('div', '', 'item');
+      d.append(el('p', r.pororis ? r.pororis.name + '：' + r.pororis.body : '削除されたぽろり'), el('p', '理由：' + r.reason),
+        button('ぽろりを削除', async () => { if (!confirm('削除しますか？')) return; await must(db.from('pororis').delete().eq('id', r.poro_id)); await refresh(); }, 'del'),
+        button('問題なし', async () => { await must(db.from('poro_reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
+      return d;
+    });
+    const words = await must(db.from('ng_words').select('word'));
+    const [wl, word] = input('使えなくする言葉を追加（2文字以上）', { maxLength: 40 });
+    const ng = el('details');
+    ng.append(el('summary', 'NGワードを見る・追加する'), wl, button('追加する', async () => {
+      const w = word.value.trim().toLowerCase();
+      if (w.length < 2) return;
+      await must(db.from('ng_words').insert({ word: w }));
+      await refresh();
+    }), ...words.map(x => button(x.word + ' ×', async () => {
+      if (!confirm('「' + x.word + '」をNGワードから外しますか？')) return;
+      await must(db.from('ng_words').delete().eq('word', x.word));
+      await refresh();
+    })));
+    $('bell').textContent = waiting.length + reports.length + poroReports.length ? 'お知らせ●' : 'お知らせ';
     const wrap = el('div');
     wrap.append(
       box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
       box('【管理】通報 ' + reports.length + '件', ...reported),
+      box('【管理】ぽろりの通報 ' + poroReports.length + '件', ...poroReported),
+      box('【管理】NGワード', ng),
       box('【管理】非公開の曲', ...hidden.map(s => { const d = el('div', '', 'item'); d.append(el('p', s.title + ' ／ ' + s.artist), button('公開に戻す', setHidden(s.id, false))); return d; })),
       box('【管理】アーティスト', ...artists.filter(a => a.status !== 'pending').map(person)));
     return wrap;
@@ -738,6 +890,7 @@
     nodes.push(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))));
     nodes.push(followBox());
     nodes.push(artistBox());
+    nodes.push(...await hiddenBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
@@ -754,6 +907,7 @@
     artist = await must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle());
     await loadSongs();
     await loadFollows();
+    await loadPoros();
     await renderAccount();
   }
 

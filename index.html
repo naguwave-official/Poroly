@@ -189,6 +189,20 @@ body{padding-bottom:210px}
 .crop{animation:fadein .2s}
 #toast{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);z-index:1100;background:#fff;color:#000;border-radius:99px;padding:10px 18px;font-size:13px;white-space:nowrap;animation:fadein .2s}
 @media (prefers-reduced-motion:reduce){.page:not([hidden]),#player:not([hidden]),.crop,#toast{animation:none}}
+.poro{border:1px solid #333;border-radius:14px;padding:12px;margin-bottom:10px;text-align:left}
+.poro .who{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#aaa}
+.poro .who b{color:#fff;overflow-wrap:anywhere}
+.poro .body{margin:8px 0;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.poro .song{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:0;border-radius:10px;background:#222;text-align:left;font-size:13px}
+.poro .song img{width:36px;height:36px;border-radius:6px;object-fit:cover}
+.poro .tools{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.poro .tools button{border:0;background:none;color:#aaa;padding:8px 10px;font-size:13px}
+.poro .tools button[aria-pressed="true"]{color:#ff8fab}
+.poro .got{margin:0;font-size:12px;color:#ff8fab}
+.compose{overflow-y:auto}
+#songporos{width:100%}
+#songporos[hidden]{display:none}
+.compose select{width:100%;font:inherit;background:#111;color:#fff;border:1px solid #3a3a3a;border-radius:10px;padding:10px;margin-top:4px}
 </style>
 </head>
 <body>
@@ -202,7 +216,7 @@ body{padding-bottom:210px}
   <h2>新着の曲</h2>
   <div id="cards"></div>
   <h2>みんなのぽろり</h2>
-  <div class="box">準備中です。好きな曲を気軽にぽろりできるようになります。</div>
+  <div id="poros"><div class="box">準備中です。好きな曲を気軽にぽろりできるようになります。</div></div>
 </section>
 <section class="page" id="search" hidden>
   <h2>さがす</h2>
@@ -229,7 +243,7 @@ body{padding-bottom:210px}
   <div class="box"><b>お問い合わせ・削除依頼</b><a href="mailto:poroly.official@gmail.com">poroly.official@gmail.com</a></div>
   <details open><summary>ぽろりのお願い</summary>
     <p>好きな曲を、気軽にぽろりしてください。<br>比べたり、下げたりしないでください。<br>困ったときは、通報してください。</p>
-    <p class="empty">ぽろりと通報の機能は準備中です。困ったことは上のメールへ連絡してください。</p>
+    <p class="empty">ぽろりは140文字まで、曲を1つそえて書きます。自分の曲へのぽろりは、アーティストが曲のページから見えなくすることができます。悪口などの禁止は利用規約と同じです。</p>
   </details>
   <details id="terms"><summary>利用規約（案）</summary><div>
     <p>NAGUWAVEが運営する、歌声合成曲の投稿・視聴サイトです。利用には登録が必要で、未成年の方は保護者の同意を得てください。</p>
@@ -301,6 +315,7 @@ body{padding-bottom:210px}
     <button id="share" type="button">この曲を送る</button>
   </div>
   <div id="lyrics" hidden></div>
+  <div id="songporos" hidden></div>
   <button id="report" type="button" hidden>この曲を通報する</button>
   <div id="sheet" hidden>
     <div id="choices"></div>
@@ -475,6 +490,7 @@ function showArtist(name, page) {
   show('artist');
 }
 function detail(s) {
+  if (window.songPoros) window.songPoros(s);
   $('by').hidden = !(s && s.artist);
   if (s && s.artist) {
     $('by').textContent = s.artist;
