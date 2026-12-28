@@ -290,12 +290,12 @@
 
   function uploadBox() {
     const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
-    const [p, picture] = input('曲の画像（なくてもOK。好きな形に切り取れます）', { type: 'file', accept: 'image/*' });
+    const [p, picture] = input('曲の画像（なくてもOK。正方形に切り取ります）', { type: 'file', accept: 'image/*' });
     const thumb = el('img', '', 'thumb');
     thumb.alt = '';
     thumb.hidden = true;
     p.append(thumb);
-    cropOnPick(picture, 0, 1000, blob => { thumb.src = URL.createObjectURL(blob); thumb.hidden = false; });
+    cropOnPick(picture, 1, 1000, blob => { thumb.src = URL.createObjectURL(blob); thumb.hidden = false; });
     const [t, title] = input('曲名', { maxLength: 60, required: true });
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
@@ -348,7 +348,7 @@
     const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
       const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
-      cropOnPick(pic, 0, 1000, async blob => {
+      cropOnPick(pic, 1, 1000, async blob => {
         const art = await putImage('art', blob);
         const old = s.art;
         await must(db.from('songs').update({ art }).eq('id', s.id));
