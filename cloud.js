@@ -1075,19 +1075,19 @@
     approvalNotice();
   }
 
-  // ---- 承認されたお知らせ（端末ごとに1回だけ出して、ベルに●をつける） ----
+  // ---- 承認されたお知らせ（端末ごとに1回だけ） ----
   let told = false;
   function approvalNotice() {
     if (admin || !artist || artist.status !== 'approved') return;
     $('newsextra').replaceChildren(box('アーティスト登録が承認されました', el('p', 'マイページから曲を投稿できます。')));
+    // 出した時点で「見た」と覚える（次に開いても出さない）
     const seen = 'poroly-approved-' + user.id;
-    try { if (localStorage.getItem(seen)) return; } catch { if (told) return; }
+    if (told) return;
+    try { if (localStorage.getItem(seen)) return; localStorage.setItem(seen, '1'); } catch { }
+    told = true;
     $('bell').textContent = 'お知らせ●';
-    $('bell').addEventListener('click', () => {
-      try { localStorage.setItem(seen, '1'); } catch { }
-      $('bell').textContent = 'お知らせ';
-    }, { once: true });
-    if (!told) { told = true; setTimeout(() => alert('🎉 アーティスト登録が承認されました！\nマイページから曲を投稿できます。'), 300); }
+    $('bell').addEventListener('click', () => { $('bell').textContent = 'お知らせ'; }, { once: true });
+    setTimeout(() => alert('🎉 アーティスト登録が承認されました！\nマイページから曲を投稿できます。'), 300);
   }
 
   // 申請中の人がアプリに戻ってきたら、承認されたかを見に行く
