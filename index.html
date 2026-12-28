@@ -141,8 +141,8 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .thumb{display:block;max-width:140px;max-height:140px;margin-top:8px;border-radius:10px}
 .order{display:flex;gap:6px;align-items:flex-start;border-top:1px solid #3a3a3a}
 .order details{flex:1;min-width:0}
-.form .order button,.order button{margin:8px 0 0;padding:6px 12px}
-.order button:disabled{opacity:.3}
+.form .order button.grip{margin:8px 0 0;padding:14px 12px;border:0;background:none;font-size:22px;color:#aaa;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.order.dragging{background:#262626;border-radius:12px;box-shadow:0 4px 18px #000a;position:relative;z-index:1}
 .code{font-size:28px;font-weight:700;color:#fff;letter-spacing:2px}
 .item{border-top:1px solid #333;padding:10px 0;overflow-wrap:anywhere}
 .item p{margin:0 0 6px}

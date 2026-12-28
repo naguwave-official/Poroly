@@ -418,12 +418,43 @@
         await refresh();
       } finally { ok.textContent = '公開する'; }
     });
-    // ↑↓ で、プロフィールに並ぶ順番を変える
-    const move = (from, by) => async () => {
-      const next = mine.slice();
-      next.splice(from + by, 0, ...next.splice(from, 1));
-      for (const [n, song] of next.entries()) await must(db.from('songs').update({ pos: n }).eq('id', song.id));
-      await refresh();
+    // ≡ をつかんで動かして、プロフィールに並ぶ順番を変える
+    const dragHandle = row => {
+      const h = el('button', '≡', 'grip');
+      h.setAttribute('aria-label', 'ドラッグして順番を変える');
+      h.onpointerdown = e => {
+        e.preventDefault();
+        h.setPointerCapture(e.pointerId);
+        const parent = row.parentNode, rows = () => [...parent.querySelectorAll(':scope > .order')];
+        const before = rows().map(r => r.dataset.id).join();
+        let y = e.clientY, frame;
+        row.classList.add('dragging');
+        // つかんでいる行はそのまま、まわりの行を入れかえる
+        const settle = () => {
+          let prev, next;
+          while ((prev = row.previousElementSibling) && prev.matches('.order') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) parent.insertBefore(prev, row.nextSibling);
+          while ((next = row.nextElementSibling) && next.matches('.order') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) parent.insertBefore(next, row);
+        };
+        // 画面の端まで持っていくと、自動でスクロール
+        const scroll = () => {
+          if (y < 90) scrollBy(0, -9);
+          else if (y > innerHeight - 180) scrollBy(0, 9);
+          settle();
+          frame = requestAnimationFrame(scroll);
+        };
+        scroll();
+        h.onpointermove = m => { y = m.clientY; settle(); };
+        h.onpointerup = h.onpointercancel = run(async () => {
+          cancelAnimationFrame(frame);
+          h.onpointermove = h.onpointerup = h.onpointercancel = null;
+          row.classList.remove('dragging');
+          const ids = rows().map(r => r.dataset.id);
+          if (ids.join() === before) return;
+          for (const [n, id] of ids.entries()) await must(db.from('songs').update({ pos: n }).eq('id', id));
+          await refresh();
+        });
+      };
+      return h;
     };
     const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
@@ -445,17 +476,14 @@
           if (s.art) await db.storage.from('pages').remove([s.art]);
           await refresh();
         }, 'del'));
-      const row = el('div', '', 'order'), up = button('↑', move(n, -1)), down = button('↓', move(n, 1));
-      up.setAttribute('aria-label', '上へ');
-      down.setAttribute('aria-label', '下へ');
-      up.disabled = n === 0;
-      down.disabled = n === mine.length - 1;
-      row.append(d, ...(mine.length > 1 ? [up, down] : []));
+      const row = el('div', '', 'order');
+      row.dataset.id = s.id;
+      row.append(...(mine.length > 1 ? [dragHandle(row)] : []), d);
       return row;
     });
     const wrap = el('div');
     wrap.append(box('曲を投稿する', form),
-      box('自分の曲', ...levelButton(), ...(list.length > 1 ? [el('p', '↑↓で、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
+      box('自分の曲', ...levelButton(), ...(list.length > 1 ? [el('p', '≡ をつかんで動かすと、プロフィールに並ぶ順番を変えられます')] : []), ...(list.length ? list : [el('p', 'まだありません')])),
       ...(mine.length ? [playlistBox()] : []));
     return wrap;
   }
