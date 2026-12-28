@@ -249,6 +249,7 @@ body{padding-bottom:210px}
 .officialpage .banner{position:relative;background:radial-gradient(circle at 70% 30%,#4a4a55,#17171a 70%);border:1.5px solid #fff;box-shadow:0 0 16px rgba(255,255,255,.3)}
 .officialpage .banner:empty::after{content:'Poroly';position:absolute;right:18px;bottom:14px;font-size:34px;font-weight:800;color:#fff;text-shadow:0 0 12px rgba(255,255,255,.8)}
 .officialpage .officialtag{display:table;margin:0 0 12px;padding:4px 12px;border-radius:999px;background:#fff;color:#111;font-size:12px;font-weight:700}
+.artisttag{display:table;margin:0 0 12px;padding:3px 12px;border:1px solid #fff;border-radius:999px;font-size:12px;font-weight:700}
 .poro.official{border:1.5px solid #fff;background:linear-gradient(160deg,#26262c,#141416 70%);box-shadow:0 0 14px rgba(255,255,255,.28)}
 .poro.official>.got:first-child{display:inline-block;margin-bottom:8px;padding:3px 10px;border-radius:999px;background:#fff;color:#111;font-weight:700}
 .compose{overflow-y:auto}
@@ -582,6 +583,7 @@ function showArtist(name, page) {
   // 公式のプロフィールは、公式らしい見た目にする
   $('artist').classList.toggle('officialpage', !!official);
   if (official) $('artistinfo').prepend(el('p', '公式アカウント', 'officialtag'));
+  else if (!fan) $('artistinfo').prepend(el('p', 'アーティストアカウント', 'artisttag'));
   if (window.profileVisit) window.profileVisit(info, official);
   show('artist');
 }
