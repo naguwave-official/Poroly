@@ -13,12 +13,29 @@
   privacy.querySelector('div').replaceChildren(
     el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク（ほかの利用者に公開されます）。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
-    el('p', '退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
+    el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
   const note = document.querySelector('#mypage .empty');
   if (note) note.textContent = '曲の通報は再生画面からできます。ぽろりは準備中です。';
 
   let user = null, profile = null, artist = null, admin = false, mine = [], syncTimer;
+
+  // ---- アカウント切り替え（一度ログインしたアカウントをこの端末に覚えておく） ----
+  const ACCOUNTS = 'poroly-accounts';
+  const accounts = () => { try { return JSON.parse(localStorage.getItem(ACCOUNTS)) || []; } catch (e) { return []; } };
+  const keep = list => { try { localStorage.setItem(ACCOUNTS, JSON.stringify(list)); } catch (e) {} };
+  function remember(session, name) {
+    const list = accounts(), id = session.user.id;
+    let a = list.find(x => x.id === id);
+    if (!a) list.push(a = { id, name: session.user.email });
+    if (name) a.name = name;
+    a.access_token = session.access_token;
+    a.refresh_token = session.refresh_token;
+    keep(list);
+  }
+  const forget = id => keep(accounts().filter(a => a.id !== id));
+  // 鍵は使うたびに新しくなるので、そのつど覚え直す
+  db.auth.onAuthStateChange((event, session) => { if (session) remember(session); });
 
   // 失敗は必ず画面に出す
   const must = async q => { const { data, error } = await q; if (error) throw error; return data; };
@@ -44,14 +61,25 @@
     return [wrap, i];
   };
 
+  const switchButtons = () => accounts().filter(a => !user || a.id !== user.id).map(a =>
+    button(a.name + ' に切り替え', async () => {
+      const { error } = await db.auth.setSession({ access_token: a.access_token, refresh_token: a.refresh_token });
+      if (error) { forget(a.id); await renderAccount(); throw new Error('もう一度ログインが必要です。「別のアカウントを追加」から入ってください'); }
+      location.reload();
+    }));
+  async function google(choose) {
+    if (location.hash.startsWith('#song=')) sessionStorage.setItem('poroly-song', location.hash);
+    const options = { redirectTo: location.origin + location.pathname };
+    if (choose) options.queryParams = { prompt: 'select_account' };
+    const { error } = await db.auth.signInWithOAuth({ provider: 'google', options });
+    if (error) throw error;
+  }
+
   // ---- ログインと同意 ----
   function loginScreen() {
     say(el('p', '曲と、ぽろりと出会う。'), el('p', '聴くには登録（ログイン）が必要です。'),
-      button('Googleでログイン', async () => {
-        if (location.hash.startsWith('#song=')) sessionStorage.setItem('poroly-song', location.hash);
-        const { error } = await db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
-        if (error) throw error;
-      }, 'big'),
+      button('Googleでログイン', () => google(true), 'big'),
+      ...switchButtons(),
       el('p', 'LINEやXの中で開くとログインできないことがあります。そのときはChromeやSafariで開いてください。', 'empty'),
       terms.cloneNode(true), privacy.cloneNode(true));
   }
@@ -70,13 +98,20 @@
     say(form, terms.cloneNode(true), privacy.cloneNode(true), button('ログアウト', logout));
   }
   async function logout() {
-    await db.auth.signOut();
+    forget(user.id);
+    await db.auth.signOut({ scope: 'local' });
     localStorage.removeItem('poroly');
     location.reload();
   }
 
   // ---- いいねと再生リストを機種をまたいで保存 ----
   async function sync() {
+    // 前に使っていた別のアカウントのいいねを混ぜない
+    if (localStorage.getItem('poroly-user') && localStorage.getItem('poroly-user') !== user.id) {
+      saved = { likes: [], lists: [] };
+      localStorage.removeItem('poroly');
+    }
+    localStorage.setItem('poroly-user', user.id);
     const row = await must(db.from('userdata').select('data').maybeSingle());
     if (row && row.data.likes) { saved = { likes: row.data.likes, lists: row.data.lists || [] }; save(); }
     const local = save;
@@ -387,6 +422,7 @@
     icon.onclick = () => showArtist(me.name, me);
     nodes[0].prepend(icon);
     if (admin) nodes.push(await adminBox());
+    nodes.push(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))));
     nodes.push(followBox());
     nodes.push(artistBox());
     nodes.push(pageBox());
@@ -412,6 +448,8 @@
   async function enter() {
     profile = await must(db.from('profiles').select('*').eq('id', user.id).maybeSingle());
     if (!profile) { welcomeScreen(); return; }
+    const { data: now } = await db.auth.getSession();
+    remember(now.session, profile.name);
     admin = await must(db.rpc('is_admin'));
     await sync();
     await refresh();
