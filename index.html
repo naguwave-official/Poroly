@@ -747,8 +747,8 @@ $('omakase').onclick = () => {
   if (!songs.length) { alert('まだ曲がありません'); return; }
   queue = null;
   $('rand').setAttribute('aria-pressed', 'true');
+  // 大きい画面は開かない。聴きながら見て回れて、見たいときは下のバーをタップする
   play(Math.floor(Math.random() * songs.length));
-  $('player').hidden = false;
 };
 
 $('file').onchange = e => {
@@ -788,6 +788,8 @@ $('miniseek').oninput = e => { if (audio.duration) audio.currentTime = e.target.
 audio.onplay = audio.onpause = icon;
 $('toggle').onclick = () => { if (cur < 0) play(0); else if (audio.paused) audio.play(); else audio.pause(); };
 $('now').onclick = () => { if (cur >= 0) $('player').hidden = false; };
+// 下のバーは、絵や下の行をタップしても大きい画面が開く
+$('miniart').onclick = $('minisub').onclick = () => $('now').click();
 $('close').onclick = () => { $('player').hidden = true; };
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('nexttrack', next);
