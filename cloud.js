@@ -385,39 +385,84 @@
     return path;
   }
 
-  function pageBox() {
+  // ---- プロフィールの編集画面 ----
+  function editScreen() {
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
-    const [b, bio] = input('紹介文（500文字まで）', { rows: 4, maxLength: 500 });
-    const y = el('div'), rows = [];
+    const info = page || { name: profile.name, avatar: '', header: '' };
+    // 画像は、タップして選ぶとその場で見た目が変わる
+    const chooser = (target, cls) => {
+      const wrap = el('label', '', 'tapimg ' + cls), file = el('input', '', 'hide');
+      file.type = 'file';
+      file.accept = 'image/*';
+      file.onchange = () => {
+        if (!file.files[0]) return;
+        const img = el('img');
+        img.alt = '';
+        img.src = URL.createObjectURL(file.files[0]);
+        target.querySelectorAll('img, svg').forEach(n => n.remove());
+        target.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = ''; });
+        target.prepend(img);
+      };
+      wrap.append(file);
+      return [wrap, file];
+    };
+    const head = el('div', '', 'phead');
+    const face = avatar(info, admin, !canPage());
+    const [iconLabel, icon] = chooser(face, '');
+    face.append(el('em', '変更'));
+    iconLabel.append(face);
+    let banner = { files: [] };
+    if (canPage()) {
+      const [headLabel, file] = chooser(null, 'banner');
+      banner = file;
+      if (info.header) headLabel.append(picture(info.header));
+      headLabel.append(el('em', 'ヘッダー画像を変更'));
+      file.onchange = () => {
+        if (!file.files[0]) return;
+        const img = el('img');
+        img.alt = '';
+        img.src = URL.createObjectURL(file.files[0]);
+        headLabel.querySelectorAll('img').forEach(n => n.remove());
+        headLabel.insertBefore(img, headLabel.querySelector('em'));
+      };
+      head.append(headLabel);
+    } else iconLabel.style.display = 'block';
+    head.append(iconLabel);
+    if (!canPage()) face.style.marginTop = '0';
+
+    const [b, bio] = input('紹介文（500文字まで）', { rows: 5, maxLength: 500 });
+    bio.value = page ? page.bio : '';
+    const links = el('div'), rows = [];
     const add = el('button', '＋ リンクを追加');
     const addRow = item => {
       if (rows.length >= 8) return;
       const data = item ? parseLink(item) : { url: '', name: '', icon: '' };
-      const [u, url] = input('URL', { type: 'url', maxLength: 300, placeholder: 'https://...', value: data.url });
+      const [u, url] = input('リンク', { type: 'url', maxLength: 300, placeholder: 'https://...', value: data.url });
       const [n, name] = input('表示する名前（なくてもOK）', { maxLength: 40, value: data.name });
-      const pick = el('label', 'アイコン'), icon = el('select'), sample = el('i', '', 'linkrow');
-      icon.append(new Option('おまかせ', ''), ...Object.entries(ICONS).map(([k, v]) => new Option(v[0], k)));
-      icon.value = data.icon;
-      const show = () => { sample.innerHTML = '<i>' + iconSvg(icon.value || parseLink(url.value || 'https://x.invalid').shown) + '</i>'; };
-      icon.onchange = url.onchange = show;
-      show();
-      pick.append(icon);
-      const row = el('div', '', 'linkedit');
-      row.append(u, n, pick, sample);
-      y.insertBefore(row, add);
-      rows.push({ url, name, icon });
+      const pick = el('label', 'アイコン'), select = el('select');
+      select.append(new Option('おまかせ', ''), ...Object.entries(ICONS).map(([k, v]) => new Option(v[0], k)));
+      select.value = data.icon;
+      pick.append(select);
+      const more = el('details'), row = el('div', '', 'linkedit'), entry = { url, name, icon: select };
+      more.append(el('summary', '名前とアイコンを変える'), n, pick);
+      const remove = el('button', '消す', 'del');
+      remove.onclick = () => { rows.splice(rows.indexOf(entry), 1); row.remove(); add.hidden = false; };
+      row.append(u, more, remove);
+      links.insertBefore(row, add);
+      rows.push(entry);
       add.hidden = rows.length >= 8;
     };
     add.onclick = () => addRow();
-    y.append(el('p', 'リンク（8個まで。URLを空にすると消えます）'), add);
-    const saved = page ? page.links || [] : [];
-    (saved.length ? saved : ['']).forEach(addRow);
-    bio.value = page ? page.bio : '';
-    const [a, icon] = input('アイコン画像（丸く表示されます）', { type: 'file', accept: 'image/*' });
-    const [hd, banner] = input('ヘッダー画像（横長）', { type: 'file', accept: 'image/*' });
-    const form = el('form'), ok = el('button', '保存する', 'big');
+    links.append(add);
+    ((page && page.links) || []).forEach(addRow);
+
+    const form = el('form', '', 'form'), back = el('button', '← 戻る'), ok = el('button', '保存', 'big');
     ok.type = 'submit';
-    form.append(a, ...(canPage() ? [hd] : []), b, ...(canPage() ? [y] : []), ok);
+    back.onclick = () => show('mypage');
+    const top = el('div', '', 'topbar'), topSave = el('button', '保存');
+    topSave.type = 'submit';
+    top.append(back, el('h2', 'プロフィールを編集'), topSave);
+    form.append(top, head, b, ...(canPage() ? [links] : []), el('p', 'ここに書いたことは、ほかの人にも見えます。', 'empty'), ok);
     form.onsubmit = run(async () => {
       const list = (canPage() ? rows : []).map(r => {
         const url = r.url.value.trim(), name = r.name.value.trim().replace(/\s+/g, ' '), extra = r.icon.value ? r.icon.value + '|' + name : name;
@@ -427,16 +472,18 @@
       if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
       const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
       if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
-      if (canPage() && banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
+      if (banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
       await must(db.from('pages').upsert(row));
       if (old.length) await db.storage.from('pages').remove(old);
       await refresh();
+      show('mypage');
       alert('保存しました。');
     });
-    const nodes = [el('p', 'ここに書いたことは、ほかの人にも見えます。'), form];
-    if (page) nodes.push(button('自分のページを見る', () => showArtist(page.name, page)));
-    return box('プロフィールを編集', ...nodes);
+    $('edit').replaceChildren(form);
+    show('edit');
+    $('player').hidden = true;
   }
+  window.openEdit = editScreen;
 
   async function renderAccount() {
     const nodes = [box(profile.name, button('ログアウト', logout))];
@@ -450,11 +497,13 @@
     icon.classList.add('myicon');
     icon.onclick = () => showArtist(me.name, me);
     nodes[0].prepend(icon);
+    const edit = button('プロフィールを編集', editScreen), view = button('自分のページを見る', () => showArtist(me.name, me));
+    nodes[0].insertBefore(edit, nodes[0].lastChild);
+    nodes[0].insertBefore(view, nodes[0].lastChild);
     if (admin) nodes.push(await adminBox());
     nodes.push(box('アカウント切り替え', ...switchButtons(), button('＋ 別のアカウントを追加', () => google(true))));
     nodes.push(followBox());
     nodes.push(artistBox());
-    nodes.push(pageBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
