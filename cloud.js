@@ -649,7 +649,7 @@
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
     const [l, lyrics] = input('歌詞（なくてもOK）', { rows: 6, maxLength: 5000 });
-    const [r, rights] = check('自分で作った曲で、配信する権利があります（画像も使っていいものです）');
+    const [r, rights] = check('自分で作った曲で、配信する権利があります。JASRACやNexToneに管理を預けていない曲です（画像も使っていいものです）');
     rights.required = true;
     const form = el('form'), ok = el('button', '公開する', 'big');
     ok.type = 'submit';
