@@ -59,9 +59,10 @@ h2{font-size:15px;margin:22px 0 10px}
 /* 曲の縁を白いネオンで光らせて、光を回す */
 @property --neon{syntax:'<angle>';inherits:false;initial-value:0deg}
 #cards{gap:18px;padding:12px 10px 8px;margin:-4px -10px 0}
-#cards span,#art{position:relative}
-#art::before,#art::after{border-radius:26px!important}
-#cards span::before,#cards span::after,#art::before,#art::after{content:"";position:absolute;inset:-2.5px;border-radius:16px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--neon),#fff4,#fff 18%,#fff4 40%,#fff4 50%,#fff 68%,#fff4 90%,#fff4);animation:neon 6s linear infinite}
+/* box-shadow は絵と光の間の黒いすき間（白い絵が光とくっついて歪んで見えないように） */
+#cards span,#art{position:relative;box-shadow:0 0 0 4px #111}
+#art::before,#art::after{border-radius:30px!important}
+#cards span::before,#cards span::after,#art::before,#art::after{content:"";position:absolute;inset:-6px;border-radius:20px;z-index:-1;pointer-events:none;background:conic-gradient(from var(--neon),#fff4,#fff 18%,#fff4 40%,#fff4 50%,#fff 68%,#fff4 90%,#fff4);animation:neon 6s linear infinite}
 #cards span::after{filter:blur(8px)}
 #art::after{filter:blur(12px)}
 @keyframes neon{to{--neon:360deg}}
