@@ -1165,6 +1165,25 @@
     account.replaceChildren(...nodes);
   }
 
+  // 曲を止めずに、新しい曲とぽろりを読み直す
+  $('renew').onclick = run(async () => {
+    const b = $('renew');
+    b.disabled = true;
+    b.textContent = '読みこみ中…';
+    try {
+      await loadSongs();
+      await loadPoros();
+      await feedbackNotice();
+      b.textContent = '✓ 更新しました';
+    } catch (e) {
+      b.textContent = '↻ 更新';
+      throw e;
+    } finally {
+      b.disabled = false;
+      setTimeout(() => { if (!b.disabled) b.textContent = '↻ 更新'; }, 2000);
+    }
+  });
+
   async function refresh() {
     artist = await must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle());
     await loadSongs();

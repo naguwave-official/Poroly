@@ -236,6 +236,7 @@ body{padding-bottom:210px}
 .topside { display: flex; align-items: center; gap: 6px; flex: none; margin-bottom: 16px; }
 .page .top .topside button { margin: 0; }
 .headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.headrow #renew { margin: 12px 0 0; padding: 8px 14px; font-size: 13px; border-radius: 999px; }
 .page .langpick select { width: auto; margin: 0; }
 .langpick select { font: inherit; color: #fff; background: #111; border: 1px solid #3a3a3a; border-radius: 10px; padding: 8px 10px; }
 #feedback button { display: block; width: 100%; text-align: left; margin-top: 8px; }
@@ -256,7 +257,7 @@ body{padding-bottom:210px}
 <section class="page" id="home">
   <div class="top"><h1 class="logo" aria-label="Poroly">Por<svg width="17" height="22" viewBox="0 0 68 88" aria-hidden="true"><path d="M34 6C44 28 62 40 62 56a28 28 0 0 1-56 0c0-16 18-28 28-50z" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/></svg>ly</h1><button id="bell" type="button">お知らせ</button></div>
   <button class="big" id="omakase" type="button">▶ おまかせ再生</button>
-  <h2>新着の曲</h2>
+  <div class="headrow"><h2>新着の曲</h2><button id="renew" type="button">↻ 更新</button></div>
   <div id="cards"></div>
   <h2>みんなのぽろり</h2>
   <div id="poros"><div class="box">準備中です。好きな曲を気軽にぽろりできるようになります。</div></div>
