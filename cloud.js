@@ -491,7 +491,7 @@
     card.append(el('p', official ? '公式からのぽろり' : '❝ ぽろり', 'got'), who, el('p', p.body, 'body'));
     if (s) {
       const chip = el('button', '', 'song');
-      chip.append(artImg(s, true), el('span', '▶ ' + s.name + (s.artist ? ' ／ ' + s.artist : '')));
+      chip.append(artImg(s, true), el('span', '▶︎ ' + s.name + (s.artist ? ' ／ ' + s.artist : '')));
       chip.onclick = () => { queue = null; play(songs.indexOf(s)); };
       card.append(chip);
     }
