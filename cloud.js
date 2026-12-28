@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク、コメント、ぽろり（ほかの利用者に公開されます）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろり（ほかの利用者に公開されます）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -227,8 +227,8 @@
     const items = [...top, ...p.data.filter(x => !x.hidden_by_artist)]
       .sort((x, y) => (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0) || String(y.created_at).localeCompare(String(x.created_at)));
     const write = el('button', 'コメントする', 'big');
-    write.onclick = () => writer({ song: s, label: 'コメント（500文字まで）', max: 500, ok: '送る',
-      send: body => must(db.from('comments').insert({ song_id: s.id, body })) });
+    write.onclick = () => writer({ song: s, label: 'コメント（500文字まで）', max: 500, ok: '送る', gif: true,
+      send: (body, file) => addComment({ song_id: s.id, body }, file) });
     const quote = el('button', '❝ この曲を引用してぽろり', 'big');
     quote.onclick = () => compose(s.id);
     area.replaceChildren(el('h2', 'この曲の感想'), off ? el('p', 'この曲はコメントを受け付けていません。', 'empty') : write, quote,
@@ -244,6 +244,34 @@
         return card;
       }));
   };
+  // コメントを書き込む（GIFがあれば先にアップロードして、失敗したら消す）
+  async function addComment(row, file) {
+    let gif = null;
+    if (file) {
+      gif = user.id + '/' + crypto.randomUUID() + '.gif';
+      await must(db.storage.from('gifs').upload(gif, file, { contentType: 'image/gif' }));
+    }
+    const { error } = await db.from('comments').insert({ ...row, gif });
+    if (error) {
+      if (gif) await db.storage.from('gifs').remove([gif]);
+      throw error;
+    }
+  }
+  // コメントを消す。返信とGIFの画像も一緒に
+  async function dropComment(id) {
+    const replies = await must(db.from('comments').select('gif').eq('parent_id', id));
+    const self = await must(db.from('comments').select('gif').eq('id', id));
+    const gifs = [...self, ...replies].map(x => x.gif).filter(Boolean);
+    if (gifs.length) await db.storage.from('gifs').remove(gifs);
+    await must(db.from('comments').delete().eq('id', id));
+  }
+  function gifImg(path) {
+    const img = el('img', '', 'gif');
+    img.src = db.storage.from('gifs').getPublicUrl(path).data.publicUrl;
+    img.alt = 'GIF';
+    img.loading = 'lazy';
+    return img;
+  }
   function commentCard(c, s) {
     const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
     const page = (window.PAGES || []).find(x => x.user_id === c.user_id);
@@ -255,14 +283,16 @@
     const date = new Date(c.created_at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     who.append(name, el('span', date + (c.edited ? '（編集済み）' : '')));
     if (c.pinned) card.append(el('p', '📌 ピン留め', 'got'));
-    card.append(who, el('p', c.body, 'body'));
+    card.append(who);
+    if (c.body) card.append(el('p', c.body, 'body'));
+    if (c.gif) card.append(gifImg(c.gif));
     if (c.hearted) card.append(el('p', '♥ 作者より', 'got'));
     const mineToo = c.user_id === user.id, owner = s.user_id === user.id, tools = el('div', '', 'tools');
     const after = async () => { await window.songPoros(s); };
     const act = (text, fn) => tools.append(button(text, async () => { await fn(); await after(); }));
-    tools.append(button('返信', () => writer({ song: s, label: page ? page.name + 'さんへの返信' : c.name + 'さんへの返信', max: 500, ok: '返信する',
-      send: body => must(db.from('comments').insert({ song_id: s.id, parent_id: c.parent_id || c.id, body })) })));
-    if (mineToo) tools.append(button('編集', () => writer({ song: s, label: 'コメントを直す', max: 500, ok: '保存する', value: c.body,
+    tools.append(button('返信', () => writer({ song: s, label: page ? page.name + 'さんへの返信' : c.name + 'さんへの返信', max: 500, ok: '返信する', gif: true,
+      send: (body, file) => addComment({ song_id: s.id, parent_id: c.parent_id || c.id, body }, file) })));
+    if (mineToo) tools.append(button('編集', () => writer({ song: s, label: 'コメントを直す', max: 500, ok: '保存する', value: c.body, hasGif: !!c.gif,
       send: body => must(db.from('comments').update({ body }).eq('id', c.id)) })));
     if (owner) {
       act(c.hearted ? '♥ を外す' : '♡ ハート', () => must(db.rpc('mark_comment', { comment: c.id, heart: !c.hearted })));
@@ -277,7 +307,7 @@
     }));
     if (mineToo || owner || admin) tools.append(button('削除', async () => {
       if (!confirm('このコメントを削除しますか？（返信も消えます）')) return;
-      await must(db.from('comments').delete().eq('id', c.id));
+      await dropComment(c.id);
       await after();
     }));
     card.append(tools);
@@ -344,20 +374,43 @@
     return card;
   }
   // 書く画面（開いたときの曲に書く。途中で次の曲になっても変わらない）
-  function writer({ song, label, max, ok: okText, value, note, send }) {
+  function writer({ song, label, max, ok: okText, value, note, send, gif, hasGif }) {
     const over = el('div', '', 'crop compose'), form = el('form', '', 'form');
     const quote = el('div', '', 'quote'), words = el('span');
     words.append(el('b', song.name), el('small', song.artist || ''));
     quote.append(artImg(song, true), words);
-    const [b, body] = input(label, { rows: 5, maxLength: max, required: true, value: value || '' });
+    const [b, body] = input(label, { rows: 5, maxLength: max, required: !gif && !hasGif, value: value || '' });
+    // GIFは端末にあるものを選んで貼る（コメントだけ）
+    let pick = null, extra = [];
+    if (gif) {
+      const [fl, file] = input('GIFを貼る（3MBまで）', { type: 'file', accept: 'image/gif' });
+      const preview = el('img', '', 'gif'), off = el('button', 'GIFをやめる');
+      off.type = 'button';
+      const set = f => {
+        if (preview.src) URL.revokeObjectURL(preview.src);
+        pick = f;
+        preview.hidden = off.hidden = !f;
+        if (f) preview.src = URL.createObjectURL(f); else { preview.removeAttribute('src'); file.value = ''; }
+      };
+      file.onchange = () => {
+        const f = file.files[0];
+        if (f && (f.type !== 'image/gif' || f.size > 3145728)) { alert(f.type !== 'image/gif' ? 'GIFの画像を選んでください。' : 'GIFは3MBまでです。'); return set(null); }
+        set(f || null);
+      };
+      off.onclick = () => set(null);
+      set(null);
+      extra = [fl, preview, off];
+    }
     const bar = el('div', '', 'cropbar'), cancel = el('button', 'やめる'), ok = el('button', okText);
     ok.type = 'submit';
     cancel.onclick = () => over.remove();
     bar.append(cancel, ok);
-    form.append(bar, b, quote, ...(note ? [el('p', note, 'empty')] : []));
+    form.append(bar, b, ...extra, quote, ...(note ? [el('p', note, 'empty')] : []));
     form.onsubmit = run(async () => {
-      if (!body.value.trim()) return;
-      await send(body.value.trim());
+      const text = body.value.trim();
+      if (!text && !pick && !hasGif) return;
+      ok.disabled = true;
+      try { await send(text, pick); } finally { ok.disabled = false; }
       over.remove();
       await window.songPoros(songs[cur]);
     });
@@ -720,11 +773,11 @@
         button('問題なし', async () => { await must(db.from('poro_reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
       return d;
     });
-    const commentReports = await must(db.from('comment_reports').select('*, comments(body, name)').eq('done', false).order('created_at'));
+    const commentReports = await must(db.from('comment_reports').select('*, comments(body, name, gif)').eq('done', false).order('created_at'));
     const commentReported = commentReports.map(r => {
       const d = el('div', '', 'item');
-      d.append(el('p', r.comments ? r.comments.name + '：' + r.comments.body : '削除されたコメント'), el('p', '理由：' + r.reason),
-        button('コメントを削除', async () => { if (!confirm('削除しますか？')) return; await must(db.from('comments').delete().eq('id', r.comment_id)); await refresh(); }, 'del'),
+      d.append(el('p', r.comments ? r.comments.name + '：' + r.comments.body : '削除されたコメント'), ...(r.comments && r.comments.gif ? [gifImg(r.comments.gif)] : []), el('p', '理由：' + r.reason),
+        button('コメントを削除', async () => { if (!confirm('削除しますか？')) return; await dropComment(r.comment_id); await refresh(); }, 'del'),
         button('問題なし', async () => { await must(db.from('comment_reports').update({ done: true }).eq('id', r.id)); await refresh(); }));
       return d;
     });
@@ -972,6 +1025,8 @@
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
       const images = await must(db.storage.from('pages').list(user.id));
       if (images.length) await must(db.storage.from('pages').remove(images.map(f => user.id + '/' + f.name)));
+      const gifs = await must(db.storage.from('gifs').list(user.id, { limit: 1000 }));
+      if (gifs.length) await must(db.storage.from('gifs').remove(gifs.map(f => user.id + '/' + f.name)));
       clearTimeout(syncTimer);
       await must(db.rpc('delete_me'));
       await logout();
