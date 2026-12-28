@@ -965,16 +965,24 @@
     const since = days => new Date(Date.now() + 9 * 3600e3 - (days - 1) * 864e5).toISOString().slice(0, 10);
     const sum = rows => rows.reduce((n, r) => n + Number(r.plays), 0);
     const total = sum(data);
+    // 回数の多い曲（同じ回数なら並べる）
+    const bySong = new Map();
+    data.forEach(r => { const k = r.title + ' ／ ' + r.artist; bySong.set(k, (bySong.get(k) || 0) + Number(r.plays)); });
+    const most = Math.max(0, ...bySong.values());
+    const top = [...bySong].filter(x => x[1] === most).map(x => x[0]);
+    const count = songs.filter(s => s.id).length;
     const share = (title, name) => {
       const groups = new Map();
       data.forEach(r => groups.set(name(r), (groups.get(name(r)) || 0) + Number(r.plays)));
       const d = el('details');
+      d.open = title.startsWith('曲ごと');
       d.append(el('summary', title), ...[...groups].sort((a, b) => b[1] - a[1]).map(([label, n]) => el('p', label + '：' + n + '回（' + Math.round(n / total * 100) + '%）')));
       return d;
     };
     return box('【管理】おまかせ再生',
       el('p', '今日 ' + sum(data.filter(r => r.day >= since(1))) + '回 ／ 7日間 ' + sum(data.filter(r => r.day >= since(7))) + '回 ／ 30日間 ' + total + '回'),
-      ...(total ? [share('曲ごとの配分（30日間）', r => r.title + ' ／ ' + r.artist), share('アーティストごとの配分（30日間）', r => r.artist), share('日ごとの回数', r => r.day.slice(5).replace('-', '/'))]
+      el('p', 'どの曲も同じ当たりやすさです' + (count ? '（' + count + '曲なので、1曲あたり約' + (100 / count).toFixed(1) + '%）' : '')),
+      ...(total ? [el('p', 'いちばん当たっている曲（30日間）：' + top.join('、') + '（' + most + '回）'), share('曲ごとの配分（30日間）', r => r.title + ' ／ ' + r.artist), share('アーティストごとの配分（30日間）', r => r.artist), share('日ごとの回数', r => r.day.slice(5).replace('-', '/'))]
         : [el('p', 'まだ記録がありません', 'empty')]));
   }
 
