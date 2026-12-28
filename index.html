@@ -340,6 +340,7 @@ body{padding-bottom:210px}
   <h2>お知らせ</h2>
   <div id="newsextra"></div>
   <div id="feedback"></div>
+  <div class="box"><b>Porolyを更新しました（12月28日）</b><p>・ぽろりに返信できるように</p><p>・フォロー中の人の新曲がお知らせに</p><p>・再生リストの並べ替えができるように</p><p>・5か国語に対応</p><p>・曲の画像が白く光ります</p><p>・画像をタップすると歌詞が見られます</p><p>※公式アカウントのフォローは外せなくなりました</p></div>
   <div class="box"><b>Porolyができました</b>曲の再生、投稿、コメント、ぽろりが使えます。</div>
 </section>
 <section class="page" id="edit" hidden></section>
@@ -806,6 +807,14 @@ const show = id => {
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => show(b.dataset.page); });
 $('q').oninput = filter;
 $('bell').onclick = () => show('news');
+// 新しい更新のお知らせは、開くまで●を付ける
+const NEWS = '2026-12-28';
+try {
+  if (localStorage.getItem('poroly-news') !== NEWS) {
+    $('bell').textContent = 'お知らせ●';
+    $('bell').addEventListener('click', () => { localStorage.setItem('poroly-news', NEWS); $('bell').textContent = 'お知らせ'; });
+  }
+} catch (e) {}
 $('by').onclick = () => showArtist(songs[cur].artist);
 $('showly').onclick = () => { lyricsBox.hidden = !lyricsBox.hidden; $('showly').setAttribute('aria-expanded', !lyricsBox.hidden); };
 // 画像をタップしても、画像と歌詞が切り替わる
