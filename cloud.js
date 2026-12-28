@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろり（ほかの利用者に公開されます）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。いつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろり（ほかの利用者に公開されます）、曲への応援（作者には応援があったことだけが伝わり、誰からかは伝わりません）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
   $('soon').remove();
@@ -220,7 +220,10 @@
     if (area.dataset.song !== s.id) area.replaceChildren();
     area.dataset.song = s.id;
     const newest = t => db.from(t).select('*').eq('song_id', s.id).order('created_at', { ascending: false }).limit(200);
-    const [c, p] = await Promise.all([newest('comments'), newest('pororis')]);
+    const own = s.user_id === user.id;
+    // 応援は作者にだけ届く。数も順番もなし
+    const [c, p, ch] = await Promise.all([newest('comments'), newest('pororis'),
+      own ? db.rpc('my_cheered_songs') : db.from('cheers').select('*').eq('song_id', s.id).eq('user_id', user.id)]);
     if (c.error || p.error || area.dataset.song !== s.id) return;
     const off = s.comments_off;
     const comments = off ? [] : c.data, top = comments.filter(x => !x.parent_id);
@@ -231,7 +234,19 @@
       send: (body, file) => addComment({ song_id: s.id, body }, file) });
     const quote = el('button', '❝ この曲を引用してぽろり', 'big');
     quote.onclick = () => compose(s.id);
-    area.replaceChildren(el('h2', 'この曲の感想'), off ? el('p', 'この曲はコメントを受け付けていません。', 'empty') : write, quote,
+    let cheer = null;
+    if (own) {
+      if ((ch.data || []).includes(s.id)) cheer = el('p', '📣 この曲に応援が届いています（あなただけに見えます）', 'got');
+    } else if (!ch.error) {
+      const on = ch.data.length > 0;
+      cheer = el('button', on ? '📣 応援しています' : '📣 この曲を応援する', 'big');
+      cheer.onclick = run(async () => {
+        cheer.disabled = true;
+        await must(on ? db.from('cheers').delete().eq('song_id', s.id).eq('user_id', user.id) : db.from('cheers').insert({ song_id: s.id }));
+        await window.songPoros(s);
+      });
+    }
+    area.replaceChildren(...(cheer ? [cheer] : []), el('h2', 'この曲の感想'), off ? el('p', 'この曲はコメントを受け付けていません。', 'empty') : write, quote,
       ...items.map(x => {
         if (!('parent_id' in x)) return poroCard(x);
         const card = commentCard(x, s);
