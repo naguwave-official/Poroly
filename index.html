@@ -65,7 +65,11 @@ h2{font-size:15px;margin:22px 0 10px}
 footer{background:#111;padding:0 0 env(safe-area-inset-bottom)}
 footer #now{padding:12px 16px;background:none;border-bottom:1px solid #333;border-radius:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 nav{display:flex}
-nav button{flex:1;border:0;border-radius:0;background:none;padding:16px 0;font-size:13px;color:#aaa}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:8px 0 9px;font-size:11px;color:#aaa;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav i{width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+nav i svg{width:24px;height:24px}
+nav i img{width:26px;height:26px;border-radius:50%;object-fit:cover;border:2px solid transparent}
+nav button[aria-current="page"] i img{border-color:#fff}
 nav button[aria-current="page"]{color:#fff;font-weight:700}
 .acts{display:flex;gap:10px}
 .acts button{flex:1}
@@ -316,10 +320,10 @@ body{padding-bottom:210px}
   </div>
 </div>
 <nav>
-  <button type="button" data-page="home" aria-current="page">ホーム</button>
-  <button type="button" data-page="search">さがす</button>
-  <button type="button" data-page="library">ライブラリ</button>
-  <button type="button" data-page="mypage">マイページ</button>
+  <button type="button" data-page="home" aria-current="page"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h5v-6h3v6h5V10"/></svg></i>ホーム</button>
+  <button type="button" data-page="search"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></i>さがす</button>
+  <button type="button" data-page="library"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M10 4v16M14.5 5l5 14.5"/></svg></i>ライブラリ</button>
+  <button type="button" data-page="mypage"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.8-4 4-6 7.500-6s6.700 2 7.500 6"/></svg></i>マイページ</button>
 </nav></footer>
 <div id="player" hidden>
   <button id="close" type="button">← 曲の一覧</button>

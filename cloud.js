@@ -1102,8 +1102,21 @@
     await loadFollows();
     await loadPoros();
     await renderAccount();
+    navFace();
     approvalNotice();
     await feedbackNotice();
+  }
+
+  // 下のメニューの「マイページ」には、自分のアイコンを出す（未設定なら人の絵のまま）
+  let plainFace = null;
+  function navFace() {
+    const spot = document.querySelector('nav [data-page=mypage] i');
+    if (!plainFace) plainFace = spot.firstElementChild;
+    const page = (window.PAGES || []).find(p => p.user_id === user.id);
+    let img = null;
+    if (page && page.avatar) img = picture(page.avatar);
+    else if (admin) { img = el('img'); img.alt = ''; img.src = 'icon-512.png'; }
+    spot.replaceChildren(img || plainFace);
   }
 
   // ---- 自分の曲に感想が届いたお知らせ（数は出さない） ----
