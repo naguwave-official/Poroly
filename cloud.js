@@ -153,8 +153,8 @@
   function followBox() {
     const pages = window.PAGES || [];
     const row = (id, name) => {
-      const page = pages.find(p => p.user_id === id && p.artist);
-      if (!page) return el('p', name);
+      // アーティストでない人や、まだプロフィールを書いていない人のページも開ける
+      const page = pages.find(p => p.user_id === id) || { user_id: id, name, artist: false, official: false, bio: '', links: [] };
       const b = el('button', page.name);
       b.onclick = () => showArtist(page.name, page);
       return b;
