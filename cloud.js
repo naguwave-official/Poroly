@@ -306,11 +306,11 @@
     return box;
   }
 
-  // 押すと Google翻訳で、その人のスマホの言葉に訳して開く（押すまで何も送らない）
+  // 押すと Google翻訳で、選んでいる言葉に訳して開く（押すまで何も送らない）
   function translateButton(text) {
-    const lang = navigator.language || 'ja';
-    const zh = /^zh/i.test(lang), to = zh ? (/tw|hk|mo|hant/i.test(lang) ? 'zh-TW' : 'zh-CN') : lang.split('-')[0];
-    return button(to === 'ja' ? '翻訳' : zh ? '翻译' : 'Translate', () => {
+    const zh = /tw|hk|mo|hant/i.test(navigator.language || '') ? 'zh-TW' : 'zh-CN';
+    const to = window.LANG === 'zh' ? zh : window.LANG || 'ja';
+    return button('翻訳', () => {
       window.open('https://translate.google.com/?sl=auto&op=translate&tl=' + encodeURIComponent(to) + '&text=' + encodeURIComponent(text), '_blank', 'noopener');
     });
   }
@@ -505,7 +505,7 @@
     const cancel = button('申請を取り消す', async () => { await must(db.from('artists').delete().eq('user_id', user.id)); await refresh(); });
     if (artist.status === 'pending') {
       const post = el('a', 'Xでポストする', 'yt');
-      post.href = 'https://x.com/intent/post?text=' + encodeURIComponent('Porolyのアーティスト申請をしました💧\nみんなもPorolyに投稿しよう！\n\n合言葉：' + artist.code + '\n' + location.origin + location.pathname + '\n@NAGUWAVE #Poroly');
+      post.href = 'https://x.com/intent/post?text=' + encodeURIComponent((window.TR || String)('Porolyのアーティスト申請をしました💧\nみんなもPorolyに投稿しよう！\n\n合言葉：' + artist.code) + '\n' + location.origin + location.pathname + '\n@NAGUWAVE #Poroly');
       post.target = '_blank';
       post.rel = 'noopener';
       return box('申請中（あと少し！）',
@@ -857,6 +857,7 @@
       await refresh();
     })));
     $('bell').textContent = waiting.length + reports.length + poroReports.length + commentReports.length ? 'お知らせ●' : 'お知らせ';
+    $('bell').dataset.waiting = waiting.length + reports.length + poroReports.length + commentReports.length ? '1' : '';
     const wrap = el('div');
     wrap.append(
       box('【管理】申請 ' + waiting.length + '件', ...waiting.map(person)),
@@ -1149,12 +1150,12 @@
     }))] : []));
     if (!got.length || !fresh(got[0])) return;
     const bell = $('bell');
-    const before = bell.textContent;
+    const waiting = admin && bell.dataset.waiting === '1';
     bell.textContent = 'お知らせ●';
     if (unbell) bell.removeEventListener('click', unbell);
     unbell = () => {
       try { localStorage.setItem(seenKey, got[0].created_at); } catch { }
-      bell.textContent = before === 'お知らせ●' && admin ? before : 'お知らせ';
+      bell.textContent = waiting ? 'お知らせ●' : 'お知らせ';
     };
     bell.addEventListener('click', unbell, { once: true });
   }

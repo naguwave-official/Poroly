@@ -228,6 +228,8 @@ body{padding-bottom:210px}
 .quote img{width:56px;height:56px;border-radius:8px;object-fit:cover}
 .quote span{min-width:0;overflow-wrap:anywhere}
 .quote small{display:block;color:#aaa}
+.langpick { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 4px 0 14px; color: #aaa; font-size: 13px; }
+.langpick select { font: inherit; color: #fff; background: #111; border: 1px solid #3a3a3a; border-radius: 10px; padding: 8px 10px; }
 #feedback button { display: block; width: 100%; text-align: left; margin-top: 8px; }
 .guide { position: fixed; inset: 0; z-index: 900; background: #000c; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .guide > div { width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; background: #1b1b1f; border: 1px solid #333; border-radius: 18px; padding: 20px; text-align: left; }
@@ -358,6 +360,7 @@ body{padding-bottom:210px}
   <button id="report" type="button" hidden>この曲を通報する</button>
   <audio id="audio"></audio>
 </div>
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="songs.js"></script>
 <script>
@@ -478,7 +481,7 @@ function avatar(info, official, fan) {
 async function shareProfile(info) {
   const url = location.href.split('#')[0] + '#artist=' + info.user_id;
   try {
-    if (navigator.share) await navigator.share({ title: 'Poroly', text: info.name + 'のプロフィール｜Poroly', url });
+    if (navigator.share) await navigator.share({ title: 'Poroly', text: (window.TR || String)(info.name + 'のプロフィール｜Poroly'), url });
     else { await navigator.clipboard.writeText(url); alert('リンクをコピーしました'); }
   } catch (e) {}
 }
@@ -725,7 +728,7 @@ $('share').onclick = async () => {
   if (!s.file && !s.id) { alert('自分のスマホから選んだ曲は送れません'); return; }
   const url = location.href.split('#')[0] + '#song=' + encodeURIComponent(key(s));
   try {
-    if (navigator.share) await navigator.share({ title: 'Poroly', text: 'この曲に出会えてよかった｜' + s.name, url });
+    if (navigator.share) await navigator.share({ title: 'Poroly', text: (window.TR || String)('この曲に出会えてよかった｜' + s.name), url });
     else { await navigator.clipboard.writeText(url); alert('リンクをコピーしました'); }
   } catch (e) {}
 };
@@ -828,7 +831,7 @@ if ('mediaSession' in navigator) {
 <script>
 // アプリが新しくなったら知らせる（曲が止まらないように、再読み込みは本人がボタンで）
 (() => {
-  const files = [location.pathname, 'cloud.js', 'songs.js', 'config.js'];
+  const files = [location.pathname, 'i18n.js', 'cloud.js', 'songs.js', 'config.js'];
   const read = cache => Promise.all(files.map(f => fetch(f, { cache }).then(r => { if (!r.ok) throw 0; return r.text(); })));
   let first = read('force-cache'), last = 0, shown = false;
   first.catch(() => { });
