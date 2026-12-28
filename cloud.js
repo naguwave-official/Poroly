@@ -257,7 +257,7 @@
   function pageBox() {
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
     const [b, bio] = input('紹介文（500文字まで）', { rows: 4, maxLength: 500 });
-    const [y, links] = input('リンク（1行に1つ、8個まで。YouTube、ニコニコ、リットリンク、サイトなど）', { rows: 4, maxLength: 2500, placeholder: 'https://lit.link/...' });
+    const [y, links] = input('リンク（1行に1つ、8個まで。名前を付けるなら、URLの後ろにスペースを空けて書く）', { rows: 4, maxLength: 2800, placeholder: 'https://lit.link/... Official Site' });
     bio.value = page ? page.bio : '';
     links.value = page ? (page.links || []).join('\n') : '';
     const [a, icon] = input('アイコン画像（丸く表示されます）', { type: 'file', accept: 'image/*' });
@@ -266,9 +266,13 @@
     ok.type = 'submit';
     form.append(a, ...(canPage() ? [hd] : []), b, ...(canPage() ? [y] : []), ok);
     form.onsubmit = run(async () => {
-      const list = canPage() ? links.value.split(/\s+/).filter(Boolean) : [];
+      const list = (canPage() ? links.value.split('\n') : []).map(line => {
+        const url = (line.match(/https?:\/\/[^\s　]+/) || [''])[0];
+        const name = line.replace(url, '').trim().slice(0, 40);
+        return url ? (name ? url + ' ' + name : url) : line.trim();
+      }).filter(Boolean);
       if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
-      if (list.length > 8 || list.some(u => u.length > 300 || !/^https?:\/\/\S+$/.test(u))) { alert('リンクは https:// で始まるものを、1行に1つ、8個まで入れてください。'); return; }
+      if (list.length > 8 || list.some(u => !/^https?:\/\/\S+( .{1,40})?$/.test(u) || u.split(' ')[0].length > 300)) { alert('リンクは https:// で始まるものを、1行に1つ、8個まで入れてください。'); return; }
       const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
       if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
       if (canPage() && banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
