@@ -300,12 +300,14 @@
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
     const [l, lyrics] = input('歌詞（なくてもOK）', { rows: 6, maxLength: 5000 });
-    const [w, warning] = check('怖い・過激な表現がある');
     const [r, rights] = check('自分で作った曲で、配信する権利があります（画像も使っていいものです）');
     rights.required = true;
     const form = el('form'), ok = el('button', '公開する', 'big');
     ok.type = 'submit';
-    form.append(f, p, t, v, g, l, w, r, ok);
+    form.append(f, p, t, v, g, l, r, ok);
+    // 権利の確認にチェックするまで押せない
+    ok.disabled = true;
+    rights.onchange = () => { ok.disabled = !rights.checked; };
     form.onsubmit = run(async () => {
       const picked = file.files[0];
       if (!picked) throw new Error('曲ファイルを選んでください');
@@ -326,7 +328,7 @@
         try { if (picture.blob) art = await putImage('art', picture.blob); }
         catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
-          art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
+          art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: false,
           lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)
         });
         if (error) {
