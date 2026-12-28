@@ -286,8 +286,12 @@ body{padding-bottom:210px}
 #followsbody .foltabs button{flex:1;border-color:#3a3a3a;font-weight:700}
 #followsbody .foltabs button[aria-pressed="true"]{background:#fff;color:#111}
 #settingsbody>button{margin:0 8px 8px 0}
-#postbody>[hidden]{display:none!important}
-#postbody>button.big{width:100%;margin-top:40px}
+#postsheet{position:fixed;inset:0;z-index:800;background:#000a;display:flex;align-items:flex-end;justify-content:center;animation:fadein .2s}
+#postsheet[hidden]{display:none}
+#postsheet>div{width:100%;max-width:480px;background:#1a1a1a;border-radius:20px 20px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;animation:sheetup .25s ease-out}
+#postsheet button{width:100%;margin:0}
+#postsheet #postcancel{border:0;background:none;color:#aaa}
+@keyframes sheetup{from{transform:translateY(100%)}}
 #poros button.big{margin-bottom:20px}
 #songporos{width:100%}
 #songporos[hidden]{display:none}
@@ -422,6 +426,7 @@ body{padding-bottom:210px}
   <button type="button" data-page="library"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4v16M10 4v16M14.5 5l5 14.5"/></svg></i>ライブラリ</button>
   <button type="button" data-page="mypage"><i><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.8-4 4-6 7.500-6s6.700 2 7.500 6"/></svg></i>マイページ</button>
 </nav></footer>
+<div id="postsheet" hidden><div><button type="button" class="big" id="postgo">投稿する</button><button type="button" id="postcancel">やめる</button></div></div>
 <div id="player" hidden>
   <button id="close" type="button">← 曲の一覧</button>
   <div id="art"><img src="icon-512.png" alt="" style="width:70%;border-radius:16px;opacity:.85"><div id="lyrics" hidden></div></div>

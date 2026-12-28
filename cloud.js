@@ -691,12 +691,13 @@
     if (artist.status === 'suspended') return box('投稿は停止されています', el('p', 'お問い合わせはメールでお願いします。'));
     // 投稿のフォームは「＋」のページに出す。ここには自分の曲などが残る
     const all = uploadBox();
-    const upload = all.firstElementChild;
-    // 誤タップ防止：「＋」を押した直後は「投稿する」だけを出し、押すとフォームが開く
-    const start = button('投稿する', () => { start.hidden = true; upload.hidden = false; }, 'big');
-    upload.hidden = true;
-    $('postbody').replaceChildren(start, upload);
-    $('postnav').onclick = () => { start.hidden = false; upload.hidden = true; show('post'); };
+    $('postbody').replaceChildren(all.firstElementChild);
+    // 誤タップ防止：「＋」を押すと下から「投稿する」が出て、押すとフォームのページに移る
+    const sheet = $('postsheet'), close = () => { sheet.hidden = true; };
+    $('postnav').onclick = () => { sheet.hidden = false; };
+    $('postgo').onclick = () => { close(); show('post'); };
+    $('postcancel').onclick = close;
+    sheet.onclick = e => { if (e.target === sheet) close(); };
     return all;
   }
 
@@ -1316,6 +1317,7 @@
     if (admin) nodes.push(await adminBox(), await omakaseBox());
     const canPost = !!artist && artist.status === 'approved';
     $('postnav').hidden = !canPost;
+    if (!canPost) $('postsheet').hidden = true;
     if (!canPost) { $('postbody').replaceChildren(); if (!$('post').hidden) show('mypage'); }
     nodes.push(artistBox());
     nodes.push(...await hiddenBox());
