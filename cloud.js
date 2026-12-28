@@ -213,7 +213,17 @@
       return box('曲を投稿したい', form);
     }
     const cancel = button('申請を取り消す', async () => { await must(db.from('artists').delete().eq('user_id', user.id)); await refresh(); });
-    if (artist.status === 'pending') return box('申請中', el('p', '@' + artist.x_id + ' のXで、この合言葉をポストするかプロフィールに書いてください。管理人が確認したら投稿できます。'), el('p', artist.code, 'code'), cancel);
+    if (artist.status === 'pending') {
+      const post = el('a', 'Xでポストする', 'yt');
+      post.href = 'https://x.com/intent/post?text=' + encodeURIComponent('Porolyのアーティスト申請をしました。合言葉：' + artist.code);
+      post.target = '_blank';
+      post.rel = 'noopener';
+      return box('申請中（あと少し！）',
+        el('p', '① @' + artist.x_id + ' で、合言葉をポストしてください'), el('p', artist.code, 'code'), post,
+        el('p', '② あとは待つだけ。管理人が確認したら、ここで曲を投稿できるようになります'),
+        el('p', 'ポストしたくないときは、Xのプロフィールに合言葉を書いてもOKです。確認が終わったら消して大丈夫です。', 'empty'),
+        cancel);
+    }
     if (artist.status === 'rejected') return box('申請は承認されませんでした', cancel);
     if (artist.status === 'suspended') return box('投稿は停止されています', el('p', 'お問い合わせはメールでお願いします。'));
     return uploadBox();
