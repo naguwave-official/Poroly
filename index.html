@@ -381,9 +381,9 @@ function showArtist(name, page) {
     $('artistinfo').prepend(b);
   }
   if (info && !fan && window.followButton && info.user_id !== window.ME) $('artistinfo').prepend(window.followButton(info));
-  if (info && !fan && (info.links || []).length) $('artistinfo').append(el('h2', 'リンク'), ...info.links.map(linkRow), el('h2', '曲'));
+  if (info && !fan && (info.links || []).length) $('artistinfo').append(el('h2', 'リンク'), ...info.links.map(linkRow));
   $('artistsongs').replaceChildren();
-  if (!fan) songRows($('artistsongs'), own.map(key), '曲がありません');
+  if (!fan) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
   $('player').hidden = true;
   show('artist');
 }
