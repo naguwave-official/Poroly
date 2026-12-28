@@ -103,6 +103,7 @@
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
+    window.IMG = path => db.storage.from('pages').getPublicUrl(path).data.publicUrl;
     cur = songs.findIndex(s => key(s) === playing);
     queue = null;
     render();
@@ -237,20 +238,42 @@
 
   // ---- みんなに見えるページ（紹介文とリンク） ----
   const canPage = () => admin || (artist && artist.status === 'approved');
+  // 写真は端末で切り抜いて小さくしてから送る（撮影場所などの情報も消える）
+  async function shrink(file, w, h) {
+    const img = await createImageBitmap(file);
+    const c = el('canvas');
+    c.width = w;
+    c.height = h;
+    const r = Math.max(w / img.width, h / img.height);
+    c.getContext('2d').drawImage(img, (w - img.width * r) / 2, (h - img.height * r) / 2, img.width * r, img.height * r);
+    return new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('画像を読みこめません')), 'image/jpeg', .85));
+  }
+  async function putImage(kind, file, w, h) {
+    const path = user.id + '/' + kind + '-' + Date.now() + '.jpg';
+    await must(db.storage.from('pages').upload(path, await shrink(file, w, h), { contentType: 'image/jpeg' }));
+    return path;
+  }
+
   function pageBox() {
     const page = (window.PAGES || []).find(p => p.user_id === user.id);
     const [b, bio] = input('紹介文（500文字まで）', { rows: 4, maxLength: 500 });
     const [y, links] = input('リンク（1行に1つ、8個まで。YouTube、ニコニコ、リットリンク、サイトなど）', { rows: 4, maxLength: 2500, placeholder: 'https://lit.link/...' });
     bio.value = page ? page.bio : '';
     links.value = page ? (page.links || []).join('\n') : '';
+    const [a, icon] = input('アイコン画像（丸く表示されます）', { type: 'file', accept: 'image/*' });
+    const [hd, banner] = input('ヘッダー画像（横長）', { type: 'file', accept: 'image/*' });
     const form = el('form'), ok = el('button', '保存する', 'big');
     ok.type = 'submit';
-    form.append(b, ...(canPage() ? [y] : []), ok);
+    form.append(a, ...(canPage() ? [hd] : []), b, ...(canPage() ? [y] : []), ok);
     form.onsubmit = run(async () => {
       const list = canPage() ? links.value.split(/\s+/).filter(Boolean) : [];
       if (!canPage() && /https?:\/\/|www\./i.test(bio.value)) { alert('リンクを貼れるのはアーティストだけです。'); return; }
       if (list.length > 8 || list.some(u => u.length > 300 || !/^https?:\/\/\S+$/.test(u))) { alert('リンクは https:// で始まるものを、1行に1つ、8個まで入れてください。'); return; }
-      await must(db.from('pages').upsert({ user_id: user.id, bio: bio.value.trim(), links: list }));
+      const row = { user_id: user.id, bio: bio.value.trim(), links: list }, old = [];
+      if (icon.files[0]) { row.avatar = await putImage('icon', icon.files[0], 400, 400); if (page && page.avatar) old.push(page.avatar); }
+      if (canPage() && banner.files[0]) { row.header = await putImage('header', banner.files[0], 1200, 400); if (page && page.header) old.push(page.header); }
+      await must(db.from('pages').upsert(row));
+      if (old.length) await db.storage.from('pages').remove(old);
       await refresh();
       alert('保存しました。');
     });
@@ -265,13 +288,20 @@
     title.insertAdjacentHTML('beforeend', admin ? OFFICIAL : artist && artist.status === 'approved' ? MARK : '');
     title.append(' さん');
     const mypage = (window.PAGES || []).find(p => p.user_id === user.id);
-    if (mypage) { title.style.cursor = 'pointer'; title.onclick = () => showArtist(mypage.name, mypage); }
+    window.ME = user.id;
+    const me = mypage || { user_id: user.id, name: artist && artist.status === 'approved' ? artist.artist_name : profile.name, artist: canPage(), official: admin, bio: '', links: [] };
+    const icon = avatar(me, me.official, !me.artist);
+    icon.classList.add('myicon');
+    icon.onclick = () => showArtist(me.name, me);
+    nodes[0].prepend(icon);
     if (admin) nodes.push(await adminBox());
     nodes.push(artistBox());
     nodes.push(pageBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
       if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
+      const images = await must(db.storage.from('pages').list(user.id));
+      if (images.length) await must(db.storage.from('pages').remove(images.map(f => user.id + '/' + f.name)));
       clearTimeout(syncTimer);
       await must(db.rpc('delete_me'));
       await logout();
