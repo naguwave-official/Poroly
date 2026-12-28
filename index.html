@@ -117,7 +117,9 @@ summary{padding:14px 0;cursor:pointer;overflow-wrap:anywhere}
 .mark{width:18px;height:18px;vertical-align:-3px;margin-left:4px}
 #by{align-self:center;border:0;padding:0 8px;background:none;color:#aaa;margin-top:-12px}
 #by[hidden]{display:none}
-#lyrics{white-space:pre-wrap;line-height:1.9;border:1px solid #3a3a3a;border-radius:14px;padding:14px}
+/* 歌詞は画像の枠の中で切り替えて、指でなぞって読む */
+#art{cursor:pointer}
+#lyrics{position:absolute;inset:0;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font-weight:700;text-align:center;border-radius:inherit;background:#161616;padding:20px 16px}
 #lyrics[hidden]{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .chips:empty{display:none}
@@ -365,7 +367,7 @@ body{padding-bottom:210px}
 </nav></footer>
 <div id="player" hidden>
   <button id="close" type="button">← 曲の一覧</button>
-  <div id="art"><img src="icon-512.png" alt="" style="width:70%;border-radius:16px;opacity:.85"></div>
+  <div id="art"><img src="icon-512.png" alt="" style="width:70%;border-radius:16px;opacity:.85"><div id="lyrics" hidden></div></div>
   <div id="title" aria-live="polite"></div>
   <button id="by" type="button" hidden></button>
   <div>
@@ -391,7 +393,6 @@ body{padding-bottom:210px}
     <button id="showly" type="button" aria-expanded="false">歌詞</button>
     <button id="share" type="button">この曲を送る</button>
   </div>
-  <div id="lyrics" hidden></div>
   <div id="songporos" hidden></div>
   <button id="report" type="button" hidden>この曲を通報する</button>
   <audio id="audio"></audio>
@@ -563,6 +564,7 @@ function showArtist(name, page) {
   $('player').hidden = true;
   show('artist');
 }
+const lyricsBox = $('lyrics'); // 画像を入れ替えても消えないように持っておく
 function detail(s) {
   if (window.songPoros) window.songPoros(s);
   $('by').hidden = !(s && s.artist);
@@ -572,8 +574,9 @@ function detail(s) {
     const info = (window.PAGES || []).find(p => p.artist && p.name === s.artist);
     if (info && info.avatar) { const i = picture(info.avatar); i.className = 'mini'; $('by').prepend(i); }
   }
-  $('art').replaceChildren(artImg(s, false));
-  $('lyrics').textContent = (s && s.lyrics && s.lyrics.trim()) || '歌詞はまだ登録されていません';
+  $('art').replaceChildren(artImg(s, false), lyricsBox);
+  lyricsBox.textContent = (s && s.lyrics && s.lyrics.trim()) || '歌詞はまだ登録されていません';
+  lyricsBox.scrollTop = 0;
 }
 
 // いいねと再生リストはこのスマホの中に保存（曲名で覚える）
@@ -804,7 +807,9 @@ document.querySelectorAll('nav button').forEach(b => { b.onclick = () => show(b.
 $('q').oninput = filter;
 $('bell').onclick = () => show('news');
 $('by').onclick = () => showArtist(songs[cur].artist);
-$('showly').onclick = () => { $('lyrics').hidden = !$('lyrics').hidden; $('showly').setAttribute('aria-expanded', !$('lyrics').hidden); };
+$('showly').onclick = () => { lyricsBox.hidden = !lyricsBox.hidden; $('showly').setAttribute('aria-expanded', !lyricsBox.hidden); };
+// 画像をタップしても、画像と歌詞が切り替わる
+$('art').onclick = () => $('showly').click();
 $('share').onclick = async () => {
   const s = songs[cur];
   if (!s) return;
