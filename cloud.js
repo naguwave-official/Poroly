@@ -287,9 +287,11 @@
     // 自分の曲で見えなくしたものは、自分の画面には出さない
     const list = rows.filter(p => {
       const s = songs.find(x => x.id === p.song_id);
-      return s && !(p.hidden_by_artist && s.user_id === user.id);
+      return !p.song_id || (s && !(p.hidden_by_artist && s.user_id === user.id));
     });
-    $('poros').replaceChildren(top, ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。', 'empty')]));
+    const plain = admin ? el('button', 'ぽろりする', 'big') : null;
+    if (plain) plain.onclick = composePlain;
+    $('poros').replaceChildren(top, ...(plain ? [plain] : []), ...(list.length ? list.map(poroCard) : [el('p', 'まだぽろりはありません。', 'empty')]));
   }
   // ライブラリ：自分がいいねしたぽろり（自分にだけ見える）
   async function loadLikedPoros() {
@@ -297,7 +299,7 @@
     await loadReplies();
     const ids = likes.filter(l => l.user_id === user.id).map(l => l.poro_id);
     const rows = ids.length ? await must(db.from('pororis').select('*').in('id', ids).order('created_at', { ascending: false })) : [];
-    const list = rows.filter(p => songs.some(s => s.id === p.song_id));
+    const list = rows.filter(p => !p.song_id || songs.some(s => s.id === p.song_id));
     $('likedporos').replaceChildren(el('h2', 'いいねしたぽろり'), ...(list.length ? list.map(poroCard) : [el('p', 'ぽろりの♡を押すと、ここに入ります', 'empty')]));
   }
   // 再生画面（曲のページ）に、その曲のコメントとぽろりを一緒に並べる（ピン留め、あとは新しい順）
@@ -495,7 +497,7 @@
       await reloadPoros();
     }));
     if (!mineToo) tools.prepend(translateButton(p.body));
-    if (s) tools.prepend(button('返信', () => writer({ song: s, label: (page ? page.name : p.name) + 'さんへの返信', max: 140, ok: '返信する',
+    if (s || !p.song_id) tools.prepend(button('返信', () => writer({ song: s, label: (page ? page.name : p.name) + 'さんへの返信', max: 140, ok: '返信する',
       send: async body => { await must(db.from('poro_replies').insert({ poro_id: p.id, body })); openReplies.add(p.id); await reloadReplies(p); } })));
     card.append(tools);
     const answers = el('div', '', 'replies');
@@ -510,9 +512,13 @@
   // 書く画面（開いたときの曲に書く。途中で次の曲になっても変わらない）
   function writer({ song, label, max, ok: okText, value, note, send, gif, hasGif }) {
     const over = el('div', '', 'crop compose'), form = el('form', '', 'form');
-    const quote = el('div', '', 'quote'), words = el('span');
-    words.append(el('b', song.name), el('small', song.artist || ''));
-    quote.append(artImg(song, true), words);
+    // 公式の引用なしぽろりには、曲の欄を出さない
+    const quote = song ? el('div', '', 'quote') : null;
+    if (quote) {
+      const words = el('span');
+      words.append(el('b', song.name), el('small', song.artist || ''));
+      quote.append(artImg(song, true), words);
+    }
     const [b, body] = input(label, { rows: 5, maxLength: max, required: !gif && !hasGif, value: value || '' });
     // GIFは端末にあるものを選んで貼る（コメントだけ）
     let pick = null, extra = [];
@@ -539,7 +545,7 @@
     ok.type = 'submit';
     cancel.onclick = () => over.remove();
     bar.append(cancel, ok);
-    form.append(bar, b, ...extra, quote, ...(note ? [el('p', note, 'empty')] : []));
+    form.append(bar, b, ...extra, ...(quote ? [quote] : []), ...(note ? [el('p', note, 'empty')] : []));
     form.onsubmit = run(async () => {
       const text = body.value.trim();
       if (!text && !pick && !hasGif) return;
@@ -558,6 +564,11 @@
     if (!s) return;
     writer({ song: s, label: 'ひとこと（140文字まで）', max: 140, ok: 'ぽろりする', note: 'みんなに見えます。比べたり、下げたりしないでね。',
       send: async body => { await must(db.from('pororis').insert({ song_id: s.id, body })); await loadPoros(); } });
+  }
+  // 公式だけは、曲を引用しないでも書ける
+  function composePlain() {
+    writer({ label: 'ひとこと（140文字まで）', max: 140, ok: 'ぽろりする', note: 'みんなに見えます。比べたり、下げたりしないでね。',
+      send: async body => { await must(db.from('pororis').insert({ body })); await loadPoros(); } });
   }
   document.querySelector('nav [data-page=library]').addEventListener('click', () => { loadLikedPoros().catch(e => console.warn(e.message)); });
   document.querySelector('nav [data-page=home]').addEventListener('click', () => { loadPoros().catch(e => console.warn(e.message)); });
@@ -1284,7 +1295,7 @@
       const { data } = await db.from('poro_replies').select('poro_id, user_id, created_at').in('poro_id', posted.data.map(x => x.id)).order('created_at', { ascending: false }).limit(50);
       (data || []).filter(x => x.user_id !== user.id).forEach(x => {
         const p = posted.data.find(o => o.id === x.poro_id);
-        if (p && songs.some(s => s.id === p.song_id)) got.push({ ...x, song_id: p.song_id, word: '返信' });
+        if (p && (!p.song_id || songs.some(s => s.id === p.song_id))) got.push({ ...x, song_id: p.song_id, word: '返信' });
       });
     }
     // フォローしている人の、新しい曲とぽろり（この1週間ぶん）
@@ -1294,22 +1305,24 @@
       songs.filter(s => s.id && !s.hidden && s.user_id !== user.id && follows.includes(s.user_id) && Date.parse(s.created_at) > week)
         .forEach(s => got.push({ song_id: s.id, user_id: s.user_id, created_at: s.created_at, word: '新曲', who: nameOf(s.user_id) || s.artist }));
       const { data } = await db.from('pororis').select('song_id, user_id, name, created_at').in('user_id', follows).eq('hidden_by_artist', false).order('created_at', { ascending: false }).limit(50);
-      (data || []).filter(x => x.user_id !== user.id && Date.parse(x.created_at) > week && songs.some(s => s.id === x.song_id))
+      (data || []).filter(x => x.user_id !== user.id && Date.parse(x.created_at) > week && (!x.song_id || songs.some(s => s.id === x.song_id)))
         .forEach(x => got.push({ ...x, word: 'フォローのぽろり', who: nameOf(x.user_id) || x.name }));
     }
     got.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     const lines = new Map();
     got.forEach(x => {
-      const k = x.song_id + x.word + (x.who || '');
+      const k = (x.song_id || x.poro_id || '') + x.word + (x.who || '');
       if (!lines.has(k)) lines.set(k, x);
     });
     const fresh = x => !seen || Date.parse(x.created_at) > Date.parse(seen);
     box1.replaceChildren(...(lines.size ? [box('あなたへのお知らせ', ...[...lines.values()].slice(0, 20).map(x => {
       const s = songs.find(o => o.id === x.song_id);
-      const text = x.word === '新曲' ? x.who + 'さんが「' + s.name + '」を投稿しました'
+      const text = !x.song_id ? (x.word === '返信' ? 'ぽろりに返信が届いています' : x.who + 'さんがぽろりしました')
+        : x.word === '新曲' ? x.who + 'さんが「' + s.name + '」を投稿しました'
         : x.word === 'フォローのぽろり' ? x.who + 'さんが「' + s.name + '」をぽろりしました'
         : x.word === '返信' ? '「' + s.name + '」のぽろりに返信が届いています' : '「' + s.name + '」に' + x.word + 'が届いています';
       return button((fresh(x) ? '● ' : '') + text, () => {
+        if (!s) { show('home'); loadPoros().catch(e => console.warn(e.message)); return; }
         queue = null; play(songs.indexOf(s)); $('player').hidden = false;
       });
     }))] : []));
