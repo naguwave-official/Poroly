@@ -11,7 +11,7 @@
   const builtIn = songs.slice();
   const terms = $('terms'), privacy = $('privacy');
   privacy.querySelector('div').replaceChildren(
-    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。公式のフォローは外せません。ほかのフォローはいつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろりとその返信（ほかの利用者に公開されます）、曲への応援（作者には応援があったことだけが伝わり、誰からかは伝わりません）。ぽろりへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
+    el('p', '預かるもの：メールアドレス、ニックネーム、いいねと再生リスト、フォロー（フォローした相手には、あなたのニックネームが見えます。ほかの人には見えません。登録するとPoroly公式を最初からフォローします。公式のフォローは外せません。ほかのフォローはいつでも外せます）。プロフィールに書いた紹介文とリンク、コメント（貼ったGIFを含む）、ぽろりとその返信（ほかの利用者に公開されます）、曲への応援（作者には応援があったことだけが伝わり、誰からかは伝わりません）。ぽろり・返信・コメントへのいいねは、書いた本人にだけ届きます。投稿する人はXのID、曲、歌詞。通報した内容。'),
     el('p', 'Porolyを支えてくれる人を知って大切に育てていくために、公式のプロフィールを見ると、ニックネームと見た日時が運営にだけ伝わります。'),
     el('p', '使いみち：ログイン、承認、通知、問い合わせ対応。法律で必要な場合などを除き、第三者に渡しません。データの保存にSupabase、ページの配信にGitHub Pagesを使います。'),
     el('p', '切り替えのため、ログインしたアカウントの情報をこの端末に保存します（ログアウトすると消えます）。退会するとデータを削除します。問い合わせ：poroly.official@gmail.com'));
@@ -233,10 +233,38 @@
 
   // ---- ぽろり（曲を1つそえた140文字まで。新しい順。数は出さない） ----
   let likes = [], poroReplies = [];
+  const replyLikes = [], commentLikes = [];
+  // いいねが読めなくても、感想はそのまま出す
+  async function loadLikes(table, rows) {
+    const { data } = await db.from(table).select('*');
+    if (data) rows.splice(0, rows.length, ...data);
+  }
+  // 返信とコメントのいいね。数は出さず、書いた本人にだけ届く
+  function addLike({ card, tools, table, key, id, rows, mineToo }) {
+    if (mineToo) {
+      if (rows.some(l => l[key] === id && l.user_id !== user.id)) card.append(el('p', '♥ いいねが届いています（あなただけに見えます）', 'got'));
+      return;
+    }
+    const mine = l => l[key] === id && l.user_id === user.id;
+    const heart = button('', async () => {
+      if (rows.some(mine)) {
+        await must(db.from(table).delete().eq(key, id).eq('user_id', user.id));
+        rows.splice(rows.findIndex(mine), 1);
+      } else {
+        await must(db.from(table).insert({ [key]: id }));
+        rows.push({ [key]: id, user_id: user.id });
+      }
+      show();
+    });
+    const show = () => { const on = rows.some(mine); heart.textContent = on ? '♥ いいね' : '♡ いいね'; heart.setAttribute('aria-pressed', on); };
+    show();
+    tools.append(heart);
+  }
   // ぽろりへの返信。読めなくても、ぽろりはそのまま出す
   async function loadReplies() {
     const { data } = await db.from('poro_replies').select('*').order('created_at', { ascending: false }).limit(500);
     if (data) poroReplies = [...data].reverse();
+    await loadLikes('poro_reply_likes', replyLikes);
   }
   function replyCard(r, p, s) {
     const card = el('div', '', 'poro'), who = el('div', '', 'who'), name = el('b');
@@ -260,7 +288,9 @@
       await must(db.from('poro_replies').delete().eq('id', r.id));
       await reloadReplies(p, card.closest('[data-poro]'));
     }));
-    card.append(who, el('p', r.body, 'body'), tools);
+    card.append(who, el('p', r.body, 'body'));
+    addLike({ card, tools, table: 'poro_reply_likes', key: 'reply_id', id: r.id, rows: replyLikes, mineToo });
+    card.append(tools);
     return card;
   }
   // その ぽろり の返信欄だけを作り直す
@@ -314,7 +344,7 @@
     const own = s.user_id === user.id;
     // 応援は作者にだけ届く。数も順番もなし
     const [c, p, ch] = await Promise.all([newest('comments'), newest('pororis'),
-      own ? db.rpc('my_cheered_songs') : db.from('cheers').select('*').eq('song_id', s.id).eq('user_id', user.id), loadReplies()]);
+      own ? db.rpc('my_cheered_songs') : db.from('cheers').select('*').eq('song_id', s.id).eq('user_id', user.id), loadReplies(), loadLikes('comment_likes', commentLikes)]);
     if (c.error || p.error || area.dataset.song !== s.id) return;
     const off = s.comments_off;
     const comments = off ? [] : c.data, top = comments.filter(x => !x.parent_id);
@@ -436,6 +466,7 @@
       await dropComment(c.id);
       await after();
     }));
+    if (mineToo || !owner) addLike({ card, tools, table: 'comment_likes', key: 'comment_id', id: c.id, rows: commentLikes, mineToo });
     if (!mineToo && c.body) tools.prepend(translateButton(c.body));
     card.append(tools);
     return card;
