@@ -260,7 +260,7 @@ let voice = '', tag = '';
 function artImg(s, small) {
   const img = new Image();
   img.alt = '';
-  img.src = s && s.art ? encodeURIComponent(s.art) : (small ? 'icon-192.png' : 'icon-512.png');
+  img.src = s && s.art ? s.art : (small ? 'icon-192.png' : 'icon-512.png');
   if (s && s.art) img.className = 'full';
   else img.style.cssText = small ? '' : 'width:70%;border-radius:16px;opacity:.85';
   return img;
@@ -490,7 +490,7 @@ function play(i) {
   detail(s);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: s.artist || 'Poroly',
-      artwork: [s.art ? { src: encodeURIComponent(s.art) } : { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
+      artwork: [s.art ? { src: s.art } : { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
   }
   renderSaved();
   [...$('list').querySelectorAll('button')].forEach((b, n) => b.setAttribute('aria-current', n === cur));

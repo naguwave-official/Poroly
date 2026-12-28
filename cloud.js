@@ -178,7 +178,7 @@
     mine = rows.filter(r => r.user_id === user.id);
     const cloud = rows.map((r, i) => ({
       id: r.id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
-      warning: r.warning, hidden: r.hidden, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
+      warning: r.warning, hidden: r.hidden, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
@@ -258,16 +258,17 @@
 
   function uploadBox() {
     const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
+    const [p, picture] = input('曲の画像（なくてもOK。正方形に切り抜きます）', { type: 'file', accept: 'image/*' });
     const [t, title] = input('曲名', { maxLength: 60, required: true });
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
     const [l, lyrics] = input('歌詞（なくてもOK）', { rows: 6, maxLength: 5000 });
     const [w, warning] = check('怖い・過激な表現がある');
-    const [r, rights] = check('自分で作った曲で、配信する権利があります');
+    const [r, rights] = check('自分で作った曲で、配信する権利があります（画像も使っていいものです）');
     rights.required = true;
     const form = el('form'), ok = el('button', '公開する', 'big');
     ok.type = 'submit';
-    form.append(f, t, v, g, l, w, r, ok);
+    form.append(f, p, t, v, g, l, w, r, ok);
     form.onsubmit = run(async () => {
       const picked = file.files[0];
       if (!picked) throw new Error('曲ファイルを選んでください');
@@ -284,23 +285,41 @@
         ok.textContent = 'アップロード中…';
         const path = user.id + '/' + crypto.randomUUID() + '.' + ext;
         await must(db.storage.from('songs').upload(path, data, { contentType: ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4' }));
+        let art = '';
+        try { if (picture.files[0]) art = await putImage('art', picture.files[0], 800, 800); }
+        catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
-          title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
+          art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: warning.checked,
           lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)
         });
-        if (error) { await db.storage.from('songs').remove([path]); throw error; }
+        if (error) {
+          await db.storage.from('songs').remove([path]);
+          if (art) await db.storage.from('pages').remove([art]);
+          throw error;
+        }
         alert('公開しました🎉');
         await refresh();
       } finally { ok.textContent = '公開する'; }
     });
     const list = mine.map(s => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
-      d.append(el('summary', s.title + (s.hidden ? '（非公開中）' : '')), lb,
+      const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
+      pic.onchange = run(async () => {
+        if (!pic.files[0]) return;
+        const art = await putImage('art', pic.files[0], 800, 800);
+        const old = s.art;
+        await must(db.from('songs').update({ art }).eq('id', s.id));
+        if (old) await db.storage.from('pages').remove([old]);
+        alert('画像を変えました');
+        await refresh();
+      });
+      d.append(el('summary', s.title + (s.hidden ? '（非公開中）' : '')), pb, lb,
         button('歌詞を保存', async () => { await must(db.from('songs').update({ lyrics: text.value }).eq('id', s.id)); alert('保存しました'); await refresh(); }),
         button('この曲を削除', async () => {
           if (!confirm('「' + s.title + '」を削除しますか？')) return;
           await must(db.storage.from('songs').remove([s.path]));
           await must(db.from('songs').delete().eq('id', s.id));
+          if (s.art) await db.storage.from('pages').remove([s.art]);
           await refresh();
         }, 'del'));
       return d;
