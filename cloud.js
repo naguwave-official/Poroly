@@ -760,6 +760,8 @@
     return [el('p', '曲ごとの音量の差をなくします。終わるまで、この画面のままにしてください。'), b];
   }
 
+  const parseTags = text => text.split(/\s+/).filter(Boolean).slice(0, 5);
+
   function uploadBox() {
     const [f, file] = input('曲ファイル（WAVなどは自動でMP3に変換します）', { type: 'file', accept: 'audio/*,.mp3,.m4a,.wav,.flac', required: true });
     const [p, picture] = input('曲の画像（なくてもOK。正方形に切り取ります）', { type: 'file', accept: 'image/*' });
@@ -797,7 +799,7 @@
         catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
           art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: false, leveled: true,
-          lyrics: lyrics.value, tags: tags.value.split(/\s+/).filter(Boolean).slice(0, 5)
+          lyrics: lyrics.value, tags: parseTags(tags.value)
         });
         if (error) {
           await db.storage.from('songs').remove([path]);
@@ -823,6 +825,7 @@
     });
     const list = mine.map((s, n) => {
       const d = el('details'), [lb, text] = input('歌詞', { rows: 6, maxLength: 5000, value: s.lyrics });
+      const [gb, tagText] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60, value: (s.tags || []).join(' ') });
       const [pb, pic] = input('曲の画像を変える', { type: 'file', accept: 'image/*' });
       cropOnPick(pic, 1, 1000, async blob => {
         const art = await putImage('art', blob);
@@ -838,15 +841,18 @@
         await must(db.from('songs').update({ comments_off: !open.checked }).eq('id', s.id));
         await refresh();
       });
-      d.append(el('summary', s.title + (s.hidden ? '（非公開中）' : '')), cw, pb, lb,
+      d.append(el('summary', s.title + (s.hidden ? '（非公開中）' : '')), cw, pb, gb,
+        button('タグを保存', async () => { await must(db.from('songs').update({ tags: parseTags(tagText.value) }).eq('id', s.id)); alert('保存しました'); await refresh(); }),
+        lb,
         button('歌詞を保存', async () => { await must(db.from('songs').update({ lyrics: text.value }).eq('id', s.id)); alert('保存しました'); await refresh(); }),
-        button('この曲を削除', async () => {
+        // 曲の削除は運営だけ
+        ...(admin ? [button('この曲を削除', async () => {
           if (!confirm('「' + s.title + '」を削除しますか？')) return;
           await must(db.storage.from('songs').remove([s.path]));
           await must(db.from('songs').delete().eq('id', s.id));
           if (s.art) await db.storage.from('pages').remove([s.art]);
           await refresh();
-        }, 'del'));
+        }, 'del')] : []));
       const row = el('div', '', 'order');
       row.dataset.id = s.id;
       row.append(...(mine.length > 1 ? [songHandle(row)] : []), d);
@@ -1190,13 +1196,14 @@
     nodes.push(...await hiddenBox());
     nodes.push(button('退会する', async () => {
       if (!confirm('退会すると、投稿した曲やいいねもすべて消えます。元に戻せません。よろしいですか？')) return;
-      if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
       const images = await must(db.storage.from('pages').list(user.id));
       if (images.length) await must(db.storage.from('pages').remove(images.map(f => user.id + '/' + f.name)));
       const gifs = await must(db.storage.from('gifs').list(user.id, { limit: 1000 }));
       if (gifs.length) await must(db.storage.from('gifs').remove(gifs.map(f => user.id + '/' + f.name)));
       clearTimeout(syncTimer);
       await must(db.rpc('delete_me'));
+      // 曲がDBから消えたあとでないと、本人は曲ファイルを消せない
+      if (mine.length) await must(db.storage.from('songs').remove(mine.map(s => s.path)));
       await logout();
     }, 'del'));
     account.replaceChildren(...nodes);
