@@ -872,7 +872,7 @@
       id = Math.random().toString(36).slice(2) + Date.now().toString(36);
       try { localStorage.setItem('poroly-presence', id); } catch { }
     }
-    presence = db.channel('online', { config: { presence: { key: id } } });
+    presence = db.channel('online', { config: { presence: { key: id, enabled: true } } });
     // 運営は数を見るだけで、自分は数に入れない
     if (admin) presence.on('presence', { event: 'sync' }, () => { onlineCount.textContent = Object.keys(presence.presenceState()).length + '人'; });
     // 画面を開いている間だけ数に入る
