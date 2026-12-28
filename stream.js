@@ -1,10 +1,13 @@
-// 試し（公式アカウントだけ）：曲を1本の音につなげて流す。
-// 曲が変わっても audio は止まらないので、裏で曲が変わったときに無音になる端末の対策になるかを確かめる
+// 曲を1本の音につなげて流す。
+// 曲が変わっても audio が止まらないので、裏で曲が変わったときに無音になるのを防ぐ
 const Stream = (() => {
   const CHUNK = 256 * 1024, AHEAD = 90;
   let ms = null, sb = null, segs = [], shown = null, id = 0, busy = false;
 
-  const usable = s => !!(window.GAPLESS && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg') && s && /\.mp3$/i.test(s.path || ''));
+  // iPhone・iPadは今まで通りの流し方（確かめられていないため）
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // うまくいかなかったときは GAPLESS が false になり、前の流し方に戻る
+  const usable = s => !!(!apple && window.GAPLESS !== false && window.MediaSource && MediaSource.isTypeSupported('audio/mpeg') && s && /\.mp3$/i.test(s.path || ''));
   const active = () => !!ms;
   const end = () => sb && sb.buffered.length ? sb.buffered.end(sb.buffered.length - 1) : 0;
   // 今の位置にある曲の区間
