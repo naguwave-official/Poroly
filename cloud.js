@@ -180,7 +180,7 @@
     mine = rows.filter(r => r.user_id === user.id).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
     const cloud = rows.map((r, i) => ({
       id: r.id, user_id: r.user_id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
-      warning: r.warning, hidden: r.hidden, pos: r.pos, comments_off: r.comments_off, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
+      warning: r.warning, hidden: r.hidden, pos: r.pos, comments_off: r.comments_off, created_at: r.created_at, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
@@ -1246,16 +1246,28 @@
         if (p && songs.some(s => s.id === p.song_id)) got.push({ ...x, song_id: p.song_id, word: '返信' });
       });
     }
+    // フォローしている人の、新しい曲とぽろり（この1週間ぶん）
+    if (follows.length) {
+      const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const nameOf = id => ((window.PAGES || []).find(p => p.user_id === id) || {}).name;
+      songs.filter(s => s.id && !s.hidden && s.user_id !== user.id && follows.includes(s.user_id) && Date.parse(s.created_at) > week)
+        .forEach(s => got.push({ song_id: s.id, user_id: s.user_id, created_at: s.created_at, word: '新曲', who: nameOf(s.user_id) || s.artist }));
+      const { data } = await db.from('pororis').select('song_id, user_id, name, created_at').in('user_id', follows).eq('hidden_by_artist', false).order('created_at', { ascending: false }).limit(50);
+      (data || []).filter(x => x.user_id !== user.id && Date.parse(x.created_at) > week && songs.some(s => s.id === x.song_id))
+        .forEach(x => got.push({ ...x, word: 'フォローのぽろり', who: nameOf(x.user_id) || x.name }));
+    }
     got.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     const lines = new Map();
     got.forEach(x => {
-      const k = x.song_id + x.word;
+      const k = x.song_id + x.word + (x.who || '');
       if (!lines.has(k)) lines.set(k, x);
     });
     const fresh = x => !seen || Date.parse(x.created_at) > Date.parse(seen);
-    box1.replaceChildren(...(lines.size ? [box('届いた感想と返信', ...[...lines.values()].slice(0, 20).map(x => {
+    box1.replaceChildren(...(lines.size ? [box('あなたへのお知らせ', ...[...lines.values()].slice(0, 20).map(x => {
       const s = songs.find(o => o.id === x.song_id);
-      const text = x.word === '返信' ? '「' + s.name + '」のぽろりに返信が届いています' : '「' + s.name + '」に' + x.word + 'が届いています';
+      const text = x.word === '新曲' ? x.who + 'さんが「' + s.name + '」を投稿しました'
+        : x.word === 'フォローのぽろり' ? x.who + 'さんが「' + s.name + '」をぽろりしました'
+        : x.word === '返信' ? '「' + s.name + '」のぽろりに返信が届いています' : '「' + s.name + '」に' + x.word + 'が届いています';
       return button((fresh(x) ? '● ' : '') + text, () => {
         queue = null; play(songs.indexOf(s)); $('player').hidden = false;
       });
