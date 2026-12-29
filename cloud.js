@@ -224,8 +224,13 @@
 
   // ---- 曲 ----
   async function loadSongs() {
-    const rows = await must(db.from('songs').select('*').order('created_at', { ascending: false }));
-    const urls = rows.length ? await must(db.storage.from('songs').createSignedUrls(rows.map(r => r.path), 60 * 60 * 24)) : [];
+    // 順番に待たず、まとめて取りに行く（起動を速くするため）
+    const [[rows, urls], pages, playlists] = await Promise.all([
+      must(db.from('songs').select('*').order('created_at', { ascending: false })).then(async rows =>
+        [rows, rows.length ? await must(db.storage.from('songs').createSignedUrls(rows.map(r => r.path), 60 * 60 * 24)) : []]),
+      must(db.from('pages').select('*')),
+      must(db.from('playlists').select('*').order('created_at'))
+    ]);
     const playing = songs[cur] ? key(songs[cur]) : null;
     mine = rows.filter(r => r.user_id === user.id).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
     const cloud = rows.map((r, i) => ({
@@ -233,8 +238,8 @@
       warning: r.warning, secret: r.secret, hidden: r.hidden, pos: r.pos, comments_off: r.comments_off, created_at: r.created_at, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
-    window.PAGES = await must(db.from('pages').select('*'));
-    window.PLAYLISTS = await must(db.from('playlists').select('*').order('created_at'));
+    window.PAGES = pages;
+    window.PLAYLISTS = playlists;
     window.IMG = path => db.storage.from('pages').getPublicUrl(path).data.publicUrl;
     cur = songs.findIndex(s => key(s) === playing);
     queue = null;
@@ -1408,15 +1413,11 @@
     }
   });
 
-  async function refresh() {
-    artist = await must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle());
-    await loadSongs();
-    await loadFollows();
-    await loadPoros();
-    await renderAccount();
-    navFace();
-    approvalNotice();
-    await feedbackNotice();
+  async function refresh(shown, before) {
+    [artist] = await Promise.all([must(db.from('artists').select('*').eq('user_id', user.id).maybeSingle()), before]);
+    await Promise.all([loadSongs(), loadFollows()]);
+    if (shown) shown(); // 曲がそろったら画面を出す。残りはうしろで読む
+    await Promise.all([loadPoros(), renderAccount().then(() => { navFace(); approvalNotice(); }), feedbackNotice()]);
   }
 
   // 下のメニューの「マイページ」には、自分のアイコンを出す（未設定なら人の絵のまま）
@@ -1536,15 +1537,15 @@
   });
 
   async function enter() {
-    profile = await must(db.from('profiles').select('*').eq('id', user.id).maybeSingle());
+    const [row, isAdmin] = await Promise.all([must(db.from('profiles').select('*').eq('id', user.id).maybeSingle()), must(db.rpc('is_admin'))]);
+    profile = row;
     if (!profile) { welcomeScreen(); return; }
     const { data: now } = await db.auth.getSession();
     remember(now.session, profile.name);
-    admin = await must(db.rpc('is_admin'));
+    admin = isAdmin;
     document.body.classList.toggle('admin', !!admin);
     watchOnline();
-    await sync();
-    await refresh();
+    await refresh(() => { gate.hidden = true; }, sync());
     gate.hidden = true;
     welcomeGuide();
     const want = sessionStorage.getItem('poroly-song') || location.hash;
