@@ -892,9 +892,15 @@
     const form = el('form'), ok = el('button', '公開する', 'big');
     ok.type = 'submit';
     form.append(f, p, t, v, g, l, h, r, ok);
-    // 権利の確認にチェックするまで押せない
-    ok.disabled = true;
-    rights.onchange = () => { ok.disabled = !rights.checked; };
+    // 曲ファイル・曲名・歌声ソフト・権利の確認がそろうまで押せない
+    const need = el('p', '曲ファイル、曲名、歌声ソフトを入れて、権利の確認にチェックすると公開できます', 'note');
+    form.insertBefore(need, ok);
+    const ready = () => {
+      ok.disabled = !(file.files.length && title.value.trim() && voice.value.trim() && rights.checked);
+      need.hidden = !ok.disabled;
+    };
+    form.oninput = form.onchange = ready;
+    ready();
     form.onsubmit = run(async () => {
       const picked = file.files[0];
       if (!picked) throw new Error('曲ファイルを選んでください');
