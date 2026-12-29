@@ -363,6 +363,7 @@ body{padding-bottom:210px}
     <p>NAGUWAVEが運営する、歌声合成曲の投稿・視聴サイトです。利用には登録が必要で、未成年の方は保護者の同意を得てください。</p>
     <p>投稿できるのは承認されたアーティストのみで、自作のオリジナル曲かつ配信する権利があるものに限ります。</p>
     <p>ボカロ曲とは、VOCALOID、UTAU、CeVIO、Synthesizer Vなどの歌声合成ソフトを使った曲です。</p>
+    <p>隠し曲：ボカロ曲を投稿しているアーティストは、歌なしの曲を、ボカロ曲の数まで「隠し曲」として投稿できます。この場合は、配信に使ってよい素材の声（ボーカルチョップなど）が入っていてもかまいません。</p>
     <p>著作権は投稿者に残ります。投稿者はPorolyでの配信を無償で許可します。報酬はありません。本人の別途の許可なく、ゲームなどには使いません。</p>
     <p>禁止：無断転載、カバー曲、人の歌声入り、AIで作曲した曲、違法な内容、誹謗中傷、個人情報の公開、音源の無断保存や再配布、JASRACやNexToneなどに管理を預けている曲。</p>
     <p>曲の画像やプロフィールの画像は、AIで作ったものもOKです。ただし、自分が使ってよい画像に限ります（他の人の作品や写真を無断で使わないでください）。</p>
@@ -386,6 +387,7 @@ body{padding-bottom:210px}
   <p class="empty">まだありません</p>
   </div>
   <div id="news-ops" hidden>
+  <div class="box"><b>「隠し曲」ができました（12月29日）</b><p>・ボカロ曲を投稿しているアーティストは、歌なしの曲もボカロ曲の数まで投稿できるようになりました</p><p>・隠し曲は新着やおまかせには出ず、その人のプロフィールの「隠し曲」で聴けます</p></div>
   <div class="box"><b>ハッキング対策を強化しました（12月29日）</b><p>・安心して使えるように、ハッキングやなりすまし、迷惑行為への対策を強くしました</p><p>・公式や、ほかのアーティストと同じ名前は使えなくなりました</p></div>
   <div class="box"><b>マイページが使いやすくなりました（12月29日）</b><p>・フォロー・フォロワーをすぐ見られるように、マイページのボタンから一覧に移れるようにしました</p><p>・押し間違いを防ぐために、アカウント切り替え・ログアウト・退会は「設定」にまとめました</p><p>・アーティストの方がすぐ投稿できるように、下のメニューに「＋」ボタンを追加しました</p></div>
   <div class="box"><b>再生を改善しました（12月29日）</b><p>・裏で聴いていても最後まで楽しめるように、曲が変わるときに音が消えることがある不具合の対策をしました</p></div>
@@ -490,7 +492,7 @@ function filter() {
   const q = $('q').value.trim().toLowerCase();
   [...$('list').children].forEach((li, i) => {
     const s = songs[i];
-    li.hidden = !((s.name + ' ' + (s.artist || '')).toLowerCase().includes(q)
+    li.hidden = s.secret || !((s.name + ' ' + (s.artist || '')).toLowerCase().includes(q)
       && (!voice || s.voice === voice) && (!tag || (s.tags || []).includes(tag)));
   });
 }
@@ -630,7 +632,15 @@ function showArtist(name, page) {
     songRows(d, l.song_ids, '曲がありません', true);
     return d;
   }));
-  if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.map(key), '曲がありません'); }
+  if (!fan && (own.length || !(info && info.official))) { $('artistsongs').append(el('h2', '曲')); songRows($('artistsongs'), own.filter(s => !s.secret).map(key), '曲がありません'); }
+  // 隠し曲は、この欄にだけ並べる
+  const hiddenOnes = fan ? [] : own.filter(s => s.secret);
+  if (hiddenOnes.length) {
+    const d = el('details');
+    d.append(el('summary', '隠し曲'));
+    songRows(d, hiddenOnes.map(key), '曲がありません', true);
+    $('artistsongs').append(d);
+  }
   $('player').hidden = true;
   // 公式のプロフィールは、公式らしい見た目にする
   $('artist').classList.toggle('officialpage', !!official);
@@ -779,7 +789,8 @@ function renderSaved() {
 
 // 次の1曲だけ先に読みこむ（通信の節約と、画面を閉じても次が流れるように）
 let upNext = null;
-function order() { return queue ? queue.map(s => songs.indexOf(s)) : songs.map((_, i) => i); }
+// 隠し曲は、ふだんの流れ（次の曲・おまかせ）には入れない
+function order() { return queue ? queue.map(s => songs.indexOf(s)) : songs.map((_, i) => i).filter(i => !songs[i].secret); }
 const shuffled = () => $('rand').getAttribute('aria-pressed') === 'true';
 function pick(d) {
   const list = order(), at = list.indexOf(cur);
@@ -856,8 +867,8 @@ const prev = () => step(-1);
 function render() {
   voice = tag = '';
   if (cur < 0) $('now').textContent = songs.length ? '曲をタップしてください' : 'まだ曲がありません';
-  chips($('voices'), [...new Set(songs.map(s => s.voice).filter(Boolean))], () => voice, v => { voice = v; });
-  chips($('tags'), [...new Set(songs.flatMap(s => s.tags || []))], () => tag, v => { tag = v; });
+  chips($('voices'), [...new Set(songs.filter(s => !s.secret).map(s => s.voice).filter(Boolean))], () => voice, v => { voice = v; });
+  chips($('tags'), [...new Set(songs.filter(s => !s.secret).flatMap(s => s.tags || []))], () => tag, v => { tag = v; });
   $('cards').replaceChildren(...songs.map((s, i) => {
     const b = document.createElement('button'), art = document.createElement('span');
     b.type = 'button';
@@ -866,12 +877,13 @@ function render() {
     if (s.artist) b.append(el('small', s.artist));
     b.onclick = () => { queue = null; play(i); };
     return b;
-  }));
+  }).filter((_, i) => !songs[i].secret));
   $('list').replaceChildren(...songs.map((s, i) => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.textContent = s.name;
     b.onclick = () => { queue = null; play(i); };
     li.append(b);
+    li.hidden = !!songs[i].secret;
     return li;
   }));
 }
@@ -909,7 +921,7 @@ function newsTab(name) {
 }
 document.querySelectorAll('#newstabs button').forEach(b => b.onclick = () => newsTab(b.dataset.news));
 // 新しい更新のお知らせは、開くまで●を付ける
-const NEWS = '2026-12-29-3';
+const NEWS = '2026-12-29-4';
 try {
   if (localStorage.getItem('poroly-news') !== NEWS) {
     $('bell').textContent = 'お知らせ●';
@@ -935,7 +947,8 @@ $('omakase').onclick = () => {
   queue = null;
   $('rand').setAttribute('aria-pressed', 'true');
   // 大きい画面は開かない。聴きながら見て回れて、見たいときは下のバーをタップする
-  play(Math.floor(Math.random() * songs.length));
+  const open = order();
+  play(open[Math.floor(Math.random() * open.length)]);
   countOmakase();
 };
 

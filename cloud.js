@@ -230,7 +230,7 @@
     mine = rows.filter(r => r.user_id === user.id).sort((a, b) => (a.pos ?? -1) - (b.pos ?? -1));
     const cloud = rows.map((r, i) => ({
       id: r.id, user_id: r.user_id, name: r.title, artist: r.artist, voice: r.voice, tags: r.tags, lyrics: r.lyrics,
-      warning: r.warning, hidden: r.hidden, pos: r.pos, comments_off: r.comments_off, created_at: r.created_at, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
+      warning: r.warning, secret: r.secret, hidden: r.hidden, pos: r.pos, comments_off: r.comments_off, created_at: r.created_at, art: r.art ? db.storage.from('pages').getPublicUrl(r.art).data.publicUrl : '', artPath: r.art, official: r.official, path: r.path, url: urls[i] && urls[i].signedUrl
     })).filter(s => s.url && !s.hidden);
     songs = [...cloud, ...builtIn];
     window.PAGES = await must(db.from('pages').select('*'));
@@ -878,11 +878,12 @@
     const [v, voice] = input('歌声ソフト（例：初音ミク、重音テト）', { maxLength: 30, required: true });
     const [g, tags] = input('気分タグ（空白で区切る、5つまで）', { maxLength: 60 });
     const [l, lyrics] = input('歌詞（なくてもOK）', { rows: 6, maxLength: 5000 });
+    const [h, secret] = check('隠し曲にする（歌なしの曲用。新着やおまかせには出ず、プロフィールの「隠し曲」にだけ並びます。ボカロ曲の数まで）');
     const [r, rights] = check('自分で作った曲で、配信する権利があります。JASRACやNexToneに管理を預けていない曲です（画像も使っていいものです）');
     rights.required = true;
     const form = el('form'), ok = el('button', '公開する', 'big');
     ok.type = 'submit';
-    form.append(f, p, t, v, g, l, r, ok);
+    form.append(f, p, t, v, g, l, h, r, ok);
     // 権利の確認にチェックするまで押せない
     ok.disabled = true;
     rights.onchange = () => { ok.disabled = !rights.checked; };
@@ -903,7 +904,7 @@
         catch (e) { await db.storage.from('songs').remove([path]); throw e; }
         const { error } = await db.from('songs').insert({
           art, title: title.value.trim(), voice: voice.value.trim(), path, rights: true, warning: false, leveled: true,
-          lyrics: lyrics.value, tags: parseTags(tags.value)
+          lyrics: lyrics.value, tags: parseTags(tags.value), secret: secret.checked
         });
         if (error) {
           await db.storage.from('songs').remove([path]);
@@ -1432,7 +1433,7 @@
     if (follows.length) {
       const week = Date.now() - 7 * 24 * 60 * 60 * 1000;
       const nameOf = id => ((window.PAGES || []).find(p => p.user_id === id) || {}).name;
-      songs.filter(s => s.id && !s.hidden && s.user_id !== user.id && follows.includes(s.user_id) && Date.parse(s.created_at) > week)
+      songs.filter(s => s.id && !s.hidden && !s.secret && s.user_id !== user.id && follows.includes(s.user_id) && Date.parse(s.created_at) > week)
         .forEach(s => got.push({ song_id: s.id, user_id: s.user_id, created_at: s.created_at, word: '新曲', who: nameOf(s.user_id) || s.artist }));
       const { data } = await db.from('pororis').select('song_id, user_id, name, created_at').in('user_id', follows).eq('hidden_by_artist', false).order('created_at', { ascending: false }).limit(50);
       (data || []).filter(x => x.user_id !== user.id && Date.parse(x.created_at) > week && (!x.song_id || songs.some(s => s.id === x.song_id)))
