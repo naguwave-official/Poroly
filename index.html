@@ -843,6 +843,7 @@ function showSong() {
   $('adminsecret').textContent = s.secret ? '隠し曲から戻す' : '隠し曲にする';
   detail(s);
   if ('mediaSession' in navigator) {
+    lockPosition(null); // 前の曲の長さと位置を残さない
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: s.artist || 'Poroly',
       artwork: [s.art ? { src: s.art } : { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] });
   }
@@ -987,7 +988,19 @@ const progress = () => {
   $('dur').textContent = time(songDur());
   $('seek').value = songDur() ? songPos() / songDur() * 1000 : 0;
 };
-audio.ontimeupdate = () => { if (Stream.active()) Stream.tick(); progress(); };
+// ロック画面のバー。長さが分からないうちは、何も出さない
+function lockPosition(length, at) {
+  if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+  try {
+    if (length > 0 && isFinite(length)) navigator.mediaSession.setPositionState({ duration: length, position: Math.min(at, length), playbackRate: 1 });
+    else navigator.mediaSession.setPositionState();
+  } catch { }
+}
+// つないで流していないときは、ここで今の曲の長さと位置を伝える
+const lockPlain = () => { if (!Stream.active()) lockPosition(audio.duration, audio.currentTime); };
+audio.addEventListener('loadedmetadata', lockPlain);
+audio.addEventListener('seeked', lockPlain);
+audio.ontimeupdate = () => { if (Stream.active()) Stream.tick(); else lockPlain(); progress(); };
 audio.onloadedmetadata = progress;
 $('seek').oninput = e => seekTo(e.target.value / 1000);
 const icon = () => ['icon', 'miniicon'].forEach(id => $(id).setAttribute('d', audio.paused ? 'M8 5v14l11-7z' : 'M6 5h4v14H6zM14 5h4v14h-4z'));
