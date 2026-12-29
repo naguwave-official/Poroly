@@ -194,8 +194,8 @@ button.big{display:block;width:100%;background:#fff;color:#111;font-weight:700}
 .item p{margin:0 0 6px}
 #report{align-self:center;border:0;background:none;color:#aaa;font-size:13px}
 #report[hidden]{display:none}
-#admindel{align-self:center}
-#admindel[hidden],body:not(.admin) #admindel{display:none}
+#admindel,#adminsecret{align-self:center}
+#admindel[hidden],body:not(.admin) #admindel,#adminsecret[hidden],body:not(.admin) #adminsecret{display:none}
 #splash{position:fixed;inset:0;z-index:10;background:#0a0a0b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;color:#fff;animation:sp-out .45s ease 2.85s forwards}
 #splash .sp-logo{display:flex;align-items:baseline;font-size:min(19vw,88px);font-weight:700;line-height:1}
 #splash .sp-t{opacity:0;animation:sp-in .7s ease 1.15s forwards}
@@ -463,6 +463,7 @@ body{padding-bottom:210px}
   </div>
   <div id="songporos" hidden></div>
   <button id="report" type="button" hidden>この曲を通報する</button>
+  <button id="adminsecret" class="del" type="button" hidden></button>
   <button id="admindel" class="del" type="button" hidden>この曲を削除</button>
   <audio id="audio"></audio>
 </div>
@@ -837,6 +838,8 @@ function showSong() {
   ['miniart', 'miniseek', 'minitoggle', 'mininext'].forEach(id => { $(id).hidden = false; });
   $('report').hidden = !s.id;
   $('admindel').hidden = !s.id;
+  $('adminsecret').hidden = !s.id;
+  $('adminsecret').textContent = s.secret ? '隠し曲から戻す' : '隠し曲にする';
   detail(s);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.name, artist: s.artist || 'Poroly',

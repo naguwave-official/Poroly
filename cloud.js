@@ -251,6 +251,14 @@
     alert(error ? 'この曲はもう通報しています。' : '通報しました。管理人が確認します。');
   });
 
+  // 公式だけ：チェックの付けまちがいを直す（隠し曲にする／戻す）
+  $('adminsecret').onclick = run(async () => {
+    const s = songs[cur];
+    if (!admin || !confirm('「' + s.name + '」を' + (s.secret ? '隠し曲から戻しますか？' : '隠し曲にしますか？'))) return;
+    await must(db.from('songs').update({ secret: !s.secret }).eq('id', s.id));
+    location.reload();
+  });
+
   // 公式だけ：再生画面から、どのアーティストの曲でも削除できる
   $('admindel').onclick = run(async () => {
     const s = songs[cur];
