@@ -893,11 +893,22 @@
     ok.type = 'submit';
     form.append(f, p, t, v, g, l, h, r, ok);
     // 曲ファイル・曲名・歌声ソフト・権利の確認がそろうまで押せない
-    const need = el('p', '曲ファイル、曲名、歌声ソフトを入れて、権利の確認にチェックすると公開できます', 'note');
+    const need = el('p', '', 'note');
     form.insertBefore(need, ok);
     const ready = () => {
-      ok.disabled = !(file.files.length && title.value.trim() && voice.value.trim() && rights.checked);
-      need.hidden = !ok.disabled;
+      const missing = [[file.files.length, '曲ファイル'], [title.value.trim(), '曲名'], [voice.value.trim(), '歌声ソフト'], [rights.checked, '権利の確認']]
+        .filter(([done]) => !done).map(([, name]) => name);
+      ok.disabled = !!missing.length;
+      need.hidden = !missing.length;
+      // 足りないものだけを並べる
+      const lang = window.LANG || 'ja', names = missing.map(n => (window.TR || String)(n));
+      need.textContent = {
+        ja: names.join('、') + 'を選択すれば公開できます',
+        en: 'To publish, add: ' + names.join(', '),
+        zh: '选择' + names.join('、') + '后即可发布',
+        ko: names.join(', ') + '을(를) 선택하면 공개할 수 있어요',
+        ru: 'Чтобы опубликовать, добавьте: ' + names.join(', ')
+      }[lang];
     };
     form.oninput = form.onchange = ready;
     ready();
