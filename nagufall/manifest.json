@@ -1,6 +1,7 @@
 {
   "name": "なぐふぉーる",
   "short_name": "なぐふぉーる",
+  "id": "/nagufall",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
