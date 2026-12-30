@@ -38,6 +38,7 @@ button[aria-pressed="true"]{background:#fff;color:#000}
 #close{align-self:flex-start;border:0;padding:8px 0;background:none}
 #art{width:min(100%,44vh);aspect-ratio:1;align-self:center;flex:none;border-radius:24px;background:#2a2a2a;display:flex;align-items:center;justify-content:center}
 #title{font-size:24px;font-weight:700;text-align:center;overflow-wrap:anywhere}
+#feat{margin-top:-14px;text-align:center;font-size:13px;font-weight:300;color:#999;overflow-wrap:anywhere}
 #seek{position:static;opacity:1;width:100%;height:28px;accent-color:#fff;margin:0}
 .time{display:flex;justify-content:space-between;font-size:12px;color:#aaa}
 .ctrl{display:flex;justify-content:space-between;align-items:center}
@@ -439,6 +440,7 @@ body{padding-bottom:210px}
   <div id="art"><img src="icon-512.png" alt="" style="width:70%;border-radius:16px;opacity:.85"><div id="lyrics" hidden></div></div>
   <div id="title" aria-live="polite"></div>
   <button id="by" type="button" hidden></button>
+  <div id="feat" hidden></div>
   <div>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
     <div class="time"><span id="pos">0:00</span><span id="dur">0:00</span></div>
@@ -654,6 +656,10 @@ function showArtist(name, page) {
 const lyricsBox = $('lyrics'); // 画像を入れ替えても消えないように持っておく
 function detail(s) {
   if (window.songPoros) window.songPoros(s);
+  // 誰が歌っているか（歌声ソフト）を、名前の下に細く出す
+  const singer = ((s && s.voice) || '').replace(/^\s*(feat|ft)\.?\s*/i, '').trim();
+  $('feat').hidden = !singer;
+  $('feat').textContent = !singer ? '' : singer === 'インスト' ? singer : 'feat. ' + singer;
   $('by').hidden = !(s && s.artist);
   if (s && s.artist) {
     $('by').textContent = s.artist;

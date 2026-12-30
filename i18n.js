@@ -429,7 +429,7 @@
   if (n < 0) return;
 
   // 人が書いた内容には手を出さない
-  const OWN = 'script, style, textarea, .body, #title, #now, #minisub, #lyrics, #artistname, #voices, #tags, .who b, .row.song, .order.pick b, .person .pname, .person .pbio, .person .pface, .langpick select';
+  const OWN = 'script, style, textarea, .body, #title, #now, #minisub, #lyrics, #feat, #artistname, #voices, #tags, .who b, .row.song, .order.pick b, .person .pname, .person .pbio, .person .pface, .langpick select';
   const ATTRS = ['placeholder', 'aria-label', 'alt'];
   const text = node => {
     const p = node.parentElement;
