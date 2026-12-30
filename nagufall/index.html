@@ -1507,10 +1507,10 @@ function opDraw(dt){if(!OP.on)return;OP.t+=dt;if(!$('op').classList.contains('ne
 /* ===== 協力 =====
    2〜4人（ひとりのときはCPUの相棒）で「大きな硝子」を割る。
    dm=自分が与えたダメージ f=自分がたおれた回数 を出しあい、全員の合計で硝子の残りを決める。硝子の攻撃は各自の時計で起こす */
-const CLV=[,{n:'易しい',hp:28,t:16,a:[1,1,2],win:80,bot:1},{n:'普通',hp:60,t:11.5,a:[1,2,2],win:150,bot:2},{n:'難しい',hp:100,t:8.5,a:[2,2,3],win:300,bot:3}],coOn=()=>!!(VS.on&&VS.cfg&&VS.cfg.co);
+const CLV=[,{n:'易しい',hp:28,t:16,a:[1,1,2],win:80,bot:2},{n:'普通',hp:60,t:11.5,a:[1,2,2],win:150,bot:2},{n:'難しい',hp:100,t:8.5,a:[2,2,3],win:300,bot:3}],coOn=()=>!!(VS.on&&VS.cfg&&VS.cfg.co);
 const CO={dm:0,f:0,max:1,hp:1,at:9,ph:0,hit:0,life:3,big:0};
 const coHp=()=>Math.max(0,CO.max-CO.dm-VS.ops.reduce((a,o)=>a+(o.dm||0),0)),coFalls=()=>CO.f+VS.ops.reduce((a,o)=>a+(o.f||0),0);
-function coStart(c){const L=CLV[c.co],n=c.n;Object.assign(CO,{dm:0,f:0,max:L.hp*n,hp:L.hp*n,at:L.t+3,ph:0,hit:0,life:n+1,big:0,c:c.boss??(num0(c.seed,2**31)%5),n:0,an:0});for(const o of VS.ops){o.dm=0;o.f=0;if(o.bot){o.n='相棒';const put=o.put;o.put=()=>{const s=o.s;put();const k={100:1,300:2,500:3,800:4}[o.s-s]||0;if(k){o.dm+=k+Math.round(atkOf(k,0,0,0)*1.5);CO.hit=Math.max(CO.hit,.3+k*.12)}if(o.dead){o.dead=false;o.f++;o.pend=0;o.g=Array.from({length:ROWS},row);o.t-=3;pop('相棒がたおれた','あと'+Math.max(0,CO.life-coFalls())+'回','#ff5a6b','low')}}}}
+function coStart(c){const L=CLV[c.co],n=c.n;Object.assign(CO,{dm:0,f:0,max:L.hp*n,hp:L.hp*n,at:L.t+3,ph:0,hit:0,life:n+1,big:0,c:c.boss??(num0(c.seed,2**31)%5),n:0,an:0});for(const o of VS.ops){o.dm=0;o.f=0;if(o.bot){o.n='相棒';const put=o.put;o.put=()=>{const s=o.s;put();const k={100:1,300:2,500:3,800:4}[o.s-s]||0;if(k){o.dm+=k+Math.round(atkOf(k,0,0,0)*1.5);CO.hit=Math.max(CO.hit,.3+k*.12)}if(o.dead){o.dead=false;o.pend=0;o.g=Array.from({length:ROWS},row);o.t-=3;pop('相棒がたおれた','すぐもどります','#ff5a6b','low')}}}}
   setTimeout(()=>{if(coOn()&&!VS.end)pop(CHARS[CO.c].name,'硝子の中から、技を撃ってくる','#dff0ea','big')},500)}
 function coDmg(n){n=Math.round(n);if(n<1||VS.end)return;CO.dm+=n;CO.hit=Math.min(1,.35+n*.07);CO.big=Math.max(CO.big,n);const r=bossAt(),x0=bx+cell*5,y0=by+cell*17,Y=r.y;for(let i=0;i<14+n*5;i++){const u=rnd(.5,.22);fx.p.push({x:x0+rnd(60,-60),y:y0+rnd(60,-60),vx:(r.x-x0)/u*rnd(1.1,.85),vy:(Y-y0)/u*rnd(1.1,.85),l:u,m:u,s:rnd(8,3),c:i%3?'#dff0ea':'#ffdf9a',g:0,star:1})}
   setTimeout(()=>{if(!coOn())return;for(let i=0;i<4+n;i++)shards(r.x+rnd(24,-24),Y+rnd(26,-26),i%3?'#eafff7':'#9db8ad',1,300);if(ok()){tone(2093+n*60,.3,{type:'sine',v:.07,wet:1});noise(.1,{f:6000,v:.12+n*.015})}},300)}
