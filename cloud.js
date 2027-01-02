@@ -115,7 +115,7 @@
       await must(db.from('profiles').insert({ id: user.id, name: name.value.trim() }));
       await enter();
     });
-    say(form, terms.cloneNode(true), privacy.cloneNode(true), button('ログアウト', logout));
+    say(el('p', 'あと少しで聴けます'), form, terms.cloneNode(true), privacy.cloneNode(true), button('ログアウト', logout));
   }
   async function logout() {
     forget(user.id);
